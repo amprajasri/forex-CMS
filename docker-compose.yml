@@ -1,0 +1,220 @@
+version: '3.8'
+
+services:
+  # Database - Using Neon PostgreSQL Cloud
+  # postgres:
+  #   image: postgres:15
+  #   container_name: forex-cms-db
+  #   environment:
+  #     POSTGRES_DB: forex_cms
+  #     POSTGRES_USER: admin
+  #     POSTGRES_PASSWORD: admin123
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #     - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+  #   ports:
+  #     - "5432:5432"
+  #   networks:
+  #     - forex-cms-network
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U admin -d forex_cms"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+
+  # Redis for caching and sessions
+  redis:
+    image: redis:7-alpine
+    container_name: forex-cms-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - forex-cms-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    container_name: forex-cms-auth
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DATABASE_URL=postgresql://neondb_owner:password@ep-xxxx.ap-southeast-1.aws.neon.tech/forexCard?sslmode=require
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - JWT_REFRESH_SECRET=your-super-secret-refresh-key-change-in-production
+      - REDIS_URL=redis://default:7rSrdwYyhXkBGjYiTgBPVbn66BUeL3Nd@redis-19833.c251.east-us-mz.azure.redns.redis-cloud.com:19833
+    ports:
+      - "3001:3001"
+    depends_on:
+      - redis
+    networks:
+      - forex-cms-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Transaction Service
+  transaction-service:
+    build:
+      context: ./backend/transaction-service
+      dockerfile: Dockerfile
+    container_name: forex-cms-transaction
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - DATABASE_URL=postgresql://neondb_owner:password@ep-xxxx.ap-southeast-1.aws.neon.tech/forexCard?sslmode=require
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - REDIS_URL=redis://default:7rSrdwYyhXkBGjYiTgBPVbn66BUeL3Nd@redis-19833.c251.east-us-mz.azure.redns.redis-cloud.com:19833
+      - AUTH_SERVICE_URL=http://auth-service:3001
+      - EXCHANGE_SERVICE_URL=http://exchange-rate-service:3003
+    ports:
+      - "3002:3002"
+    depends_on:
+      - redis
+      - auth-service
+    networks:
+      - forex-cms-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Exchange Rate Service
+  exchange-rate-service:
+    build:
+      context: ./backend/exchange-rate-service
+      dockerfile: Dockerfile
+    container_name: forex-cms-exchange
+    environment:
+      - NODE_ENV=production
+      - PORT=3003
+      - DATABASE_URL=postgresql://neondb_owner:password@ep-xxxx.ap-southeast-1.aws.neon.tech/forexCard?sslmode=require
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - REDIS_URL=redis://default:7rSrdwYyhXkBGjYiTgBPVbn66BUeL3Nd@redis-19833.c251.east-us-mz.azure.redns.redis-cloud.com:19833
+      - EXCHANGE_API_KEY=your-exchange-api-key
+      - EXCHANGE_API_URL=https://api.exchangerate-api.com/v4/latest
+    ports:
+      - "3003:3003"
+    depends_on:
+      - redis
+    networks:
+      - forex-cms-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Report Service
+  report-service:
+    build:
+      context: ./backend/report-service
+      dockerfile: Dockerfile
+    container_name: forex-cms-report
+    environment:
+      - NODE_ENV=production
+      - PORT=3004
+      - DATABASE_URL=postgresql://neondb_owner:password@ep-xxxx.ap-southeast-1.aws.neon.tech/forexCard?sslmode=require
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - REDIS_URL=redis://default:7rSrdwYyhXkBGjYiTgBPVbn66BUeL3Nd@redis-19833.c251.east-us-mz.azure.redns.redis-cloud.com:19833
+      - TRANSACTION_SERVICE_URL=http://transaction-service:3002
+    ports:
+      - "3004:3004"
+    depends_on:
+      - redis
+      - transaction-service
+    networks:
+      - forex-cms-network
+    volumes:
+      - report_files:/app/reports
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Alert Service
+  alert-service:
+    build:
+      context: ./backend/alert-service
+      dockerfile: Dockerfile
+    container_name: forex-cms-alert
+    environment:
+      - NODE_ENV=production
+      - PORT=3005
+      - DATABASE_URL=postgresql://neondb_owner:password@ep-xxxx.ap-southeast-1.aws.neon.tech/forexCard?sslmode=require
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - REDIS_URL=redis://default:7rSrdwYyhXkBGjYiTgBPVbn66BUeL3Nd@redis-19833.c251.east-us-mz.azure.redns.redis-cloud.com:19833
+      - SMTP_HOST=smtp.gmail.com
+      - SMTP_PORT=587
+      - SMTP_USER=your-email@gmail.com
+      - SMTP_PASS=your-app-password
+      - FROM_EMAIL=noreply@forexcms.com
+    ports:
+      - "3005:3005"
+    depends_on:
+      - redis
+    networks:
+      - forex-cms-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: forex-cms-frontend
+    environment:
+      - REACT_APP_API_URL=http://localhost
+      - REACT_APP_WS_URL=ws://localhost:3005
+    ports:
+      - "3000:80"
+    depends_on:
+      - auth-service
+      - transaction-service
+      - exchange-rate-service
+      - report-service
+      - alert-service
+    networks:
+      - forex-cms-network
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: forex-cms-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - frontend
+      - auth-service
+      - transaction-service
+      - exchange-rate-service
+      - report-service
+      - alert-service
+    networks:
+      - forex-cms-network
+
+volumes:
+  # postgres_data:  # Commented out since using Neon PostgreSQL Cloud
+  report_files:
+
+networks:
+  forex-cms-network:
+    driver: bridge
