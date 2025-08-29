@@ -425,20 +425,28 @@ For support and questions:
 - **Deployment**: Azure App Service with CI/CD via GitHub Actions
 
 ## Project Structure
+
 ```
-├── backend/                 # Microservices backend
-│   ├── auth-service/       # JWT authentication & user management
-│   ├── transaction-service/# Transaction management & balance calculation
-│   ├── exchange-rate-service/ # Live exchange rates & currency conversion
-│   ├── reconciliation-service/ # Bank reconciliation
-│   ├── report-service/     # Report generation (CSV/PDF)
-│   ├── alert-service/      # Fraud detection & notifications
-│   └── shared/            # Shared utilities & middleware
-├── frontend/              # React application
-├── database/             # PostgreSQL schemas & migrations
-├── deployment/           # Docker & Azure deployment configs
-└── docs/                # API documentation & project specs
+Forex-CMS/
+├── backend/                    # 🎯 All Microservices (Main Implementation)
+│   ├── auth-service/          # 🔐 JWT authentication & user management
+│   ├── transaction-service/   # 💳 Transaction management & balance calculation
+│   ├── exchange-rate-service/ # 📈 Live exchange rates & currency conversion
+│   ├── report-service/        # 📊 Report generation (PDF/CSV/Analytics)
+│   ├── alert-service/         # 🔔 Real-time alerts & fraud detection
+│   ├── reconciliation-service/# 🔄 Bank reconciliation (placeholder)
+│   └── shared/               # 🛠️ Shared utilities, database, middleware
+├── frontend/                  # ⚛️ React application with Redux
+├── nginx/                     # 🌐 Reverse proxy configuration
+├── database/                  # 🗄️ PostgreSQL schemas & migrations
+├── deployment/                # 🚀 Docker & deployment configs
+├── docs/                      # 📚 API documentation & project specs
+├── docker-compose.yml         # 🐳 Cloud-ready container orchestration
+├── start.bat / start.sh       # 🚀 One-click deployment scripts
+└── health-check.bat / .sh     # 🏥 System health monitoring
 ```
+
+**Note**: All backend services are located in the `backend/` folder for proper microservices architecture and Docker deployment.
 
 ## Development Milestones
 
