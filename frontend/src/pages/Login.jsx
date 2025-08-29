@@ -17,10 +17,12 @@ const Login = () => {
   const { isLoading, error, isAuthenticated } = useSelector((state) => state.auth);
 
   useEffect(() => {
+    console.log('Login component - Auth state:', { isAuthenticated, isLoading, error });
     if (isAuthenticated) {
-      navigate('/dashboard');
+      console.log('User is authenticated, redirecting to dashboard');
+      navigate('/dashboard', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, isLoading, error]);
 
   useEffect(() => {
     // Clear error when component mounts
@@ -35,7 +37,7 @@ const Login = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
     
@@ -46,7 +48,20 @@ const Login = () => {
     }
 
     setValidated(true);
-    dispatch(loginUser(formData));
+    try {
+      console.log('Dispatching login action with:', formData);
+      const result = await dispatch(loginUser(formData));
+      console.log('Login dispatch result:', result);
+      
+      if (result.type === 'auth/login/fulfilled') {
+        console.log('Login successful, navigating to dashboard');
+        navigate('/dashboard', { replace: true });
+      } else if (result.type === 'auth/login/rejected') {
+        console.error('Login rejected:', result.payload);
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+    }
   };
 
   return (
@@ -128,6 +143,24 @@ const Login = () => {
                   ) : (
                     'Sign In'
                   )}
+                </Button>
+
+                {/* Test Button - Remove after testing */}
+                <Button
+                  variant="warning"
+                  className="w-100 mb-3"
+                  onClick={() => {
+                    console.log('Test button clicked, navigating to dashboard');
+                    // Try both methods
+                    navigate('/dashboard');
+                    // Fallback to window.location
+                    setTimeout(() => {
+                      window.location.href = '/dashboard';
+                    }, 500);
+                  }}
+                  size="lg"
+                >
+                  🚀 Test Dashboard (No Auth)
                 </Button>
 
                 <div className="text-center">

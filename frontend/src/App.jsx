@@ -9,7 +9,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 // Pages
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
+import Dashboard from './pages/Dashboard_Simple';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
 import Cards from './pages/Cards';
@@ -38,6 +38,11 @@ function App() {
     }
   }, [dispatch, isAuthenticated]);
 
+  // Debug logging
+  useEffect(() => {
+    console.log('Auth state changed:', { isAuthenticated, isLoading });
+  }, [isAuthenticated, isLoading]);
+
   if (isLoading) {
     return (
       <div className="d-flex justify-content-center align-items-center" style={{ height: '100vh' }}>
@@ -54,6 +59,9 @@ function App() {
         {isAuthenticated && <Navigation />}
         <main className={isAuthenticated ? 'py-4' : ''}>
           <Routes>
+            {/* Test Route - Direct dashboard access */}
+            <Route path="/dashboard" element={<Dashboard />} />
+            
             {/* Public Routes */}
             <Route 
               path="/login" 
@@ -67,7 +75,6 @@ function App() {
             {/* Protected Routes */}
             <Route path="/" element={<ProtectedRoute />}>
               <Route index element={<Navigate to="/dashboard" />} />
-              <Route path="dashboard" element={<Dashboard />} />
               <Route path="transactions" element={<Transactions />} />
               <Route path="cards" element={<Cards />} />
               <Route path="reports" element={<Reports />} />

@@ -12,7 +12,7 @@ class NotificationService {
   static initialize() {
     // Initialize email transporter
     if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-      this.emailTransporter = nodemailer.createTransporter({
+      this.emailTransporter = nodemailer.createTransport({
         host: process.env.SMTP_HOST,
         port: process.env.SMTP_PORT || 587,
         secure: false,
@@ -25,12 +25,21 @@ class NotificationService {
     }
 
     // Initialize Twilio client
-    if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
-      this.twilioClient = twilio(
-        process.env.TWILIO_ACCOUNT_SID,
-        process.env.TWILIO_AUTH_TOKEN
-      );
-      serviceLogger.info('Twilio client initialized');
+    if (process.env.TWILIO_ACCOUNT_SID && 
+        process.env.TWILIO_AUTH_TOKEN &&
+        process.env.TWILIO_ACCOUNT_SID.startsWith('AC') &&
+        process.env.TWILIO_ACCOUNT_SID !== 'your_twilio_sid') {
+      try {
+        this.twilioClient = twilio(
+          process.env.TWILIO_ACCOUNT_SID,
+          process.env.TWILIO_AUTH_TOKEN
+        );
+        serviceLogger.info('Twilio client initialized');
+      } catch (error) {
+        serviceLogger.warn('Failed to initialize Twilio client:', error.message);
+      }
+    } else {
+      serviceLogger.info('Twilio client not configured (credentials missing or invalid)');
     }
   }
 
