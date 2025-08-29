@@ -1,5 +1,8 @@
 const { database, logger } = require('../../shared');
 
+// Create service logger
+const serviceLogger = logger.createLogger('alert-service');
+
 class AlertController {
   // Get user alerts
   static async getUserAlerts(req, res) {
@@ -55,7 +58,7 @@ class AlertController {
         }
       });
     } catch (error) {
-      logger.error('Error getting user alerts:', error);
+      serviceLogger.error('Error getting user alerts:', error);
       res.status(500).json({ error: 'Failed to get alerts' });
     }
   }
@@ -92,7 +95,7 @@ class AlertController {
         data: result.rows[0]
       });
     } catch (error) {
-      logger.error('Error creating alert rule:', error);
+      serviceLogger.error('Error creating alert rule:', error);
       res.status(500).json({ error: 'Failed to create alert rule' });
     }
   }
@@ -128,7 +131,7 @@ class AlertController {
         }))
       });
     } catch (error) {
-      logger.error('Error getting alert rules:', error);
+      serviceLogger.error('Error getting alert rules:', error);
       res.status(500).json({ error: 'Failed to get alert rules' });
     }
   }
@@ -176,7 +179,7 @@ class AlertController {
         }
       });
     } catch (error) {
-      logger.error('Error updating alert rule:', error);
+      serviceLogger.error('Error updating alert rule:', error);
       res.status(500).json({ error: 'Failed to update alert rule' });
     }
   }
@@ -204,7 +207,7 @@ class AlertController {
         message: 'Alert rule deleted successfully'
       });
     } catch (error) {
-      logger.error('Error deleting alert rule:', error);
+      serviceLogger.error('Error deleting alert rule:', error);
       res.status(500).json({ error: 'Failed to delete alert rule' });
     }
   }
@@ -233,7 +236,7 @@ class AlertController {
         message: 'Alert marked as read'
       });
     } catch (error) {
-      logger.error('Error marking alert as read:', error);
+      serviceLogger.error('Error marking alert as read:', error);
       res.status(500).json({ error: 'Failed to mark alert as read' });
     }
   }
@@ -256,7 +259,7 @@ class AlertController {
         message: 'All alerts marked as read'
       });
     } catch (error) {
-      logger.error('Error marking all alerts as read:', error);
+      serviceLogger.error('Error marking all alerts as read:', error);
       res.status(500).json({ error: 'Failed to mark all alerts as read' });
     }
   }
@@ -284,7 +287,7 @@ class AlertController {
         message: 'Alert deleted successfully'
       });
     } catch (error) {
-      logger.error('Error deleting alert:', error);
+      serviceLogger.error('Error deleting alert:', error);
       res.status(500).json({ error: 'Failed to delete alert' });
     }
   }
@@ -311,7 +314,7 @@ class AlertController {
         data: result.rows[0]
       });
     } catch (error) {
-      logger.error('Error getting alert stats:', error);
+      serviceLogger.error('Error getting alert stats:', error);
       res.status(500).json({ error: 'Failed to get alert statistics' });
     }
   }
@@ -338,7 +341,7 @@ class AlertController {
         message: 'Test alert sent successfully'
       });
     } catch (error) {
-      logger.error('Error sending test alert:', error);
+      serviceLogger.error('Error sending test alert:', error);
       res.status(500).json({ error: 'Failed to send test alert' });
     }
   }

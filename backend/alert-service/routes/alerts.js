@@ -1,65 +1,65 @@
 const express = require('express');
 const router = express.Router();
 const AlertController = require('../controllers/AlertController');
-const { middleware } = require('../../shared');
+const { auth } = require('../../shared');
 
 // Get user alerts
 router.get('/', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.getUserAlerts
 );
 
 // Create new alert rule
 router.post('/rules', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.createAlertRule
 );
 
 // Get alert rules
 router.get('/rules', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.getAlertRules
 );
 
 // Update alert rule
 router.put('/rules/:id', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.updateAlertRule
 );
 
 // Delete alert rule
 router.delete('/rules/:id', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.deleteAlertRule
 );
 
 // Mark alert as read
 router.patch('/:id/read', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.markAlertAsRead
 );
 
 // Mark all alerts as read
 router.patch('/read-all', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.markAllAlertsAsRead
 );
 
 // Delete alert
 router.delete('/:id', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.deleteAlert
 );
 
 // Get alert statistics
 router.get('/stats', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.getAlertStats
 );
 
 // Test alert (for development)
 router.post('/test', 
-  middleware.authenticateToken,
+  auth.authenticateToken,
   AlertController.testAlert
 );
 

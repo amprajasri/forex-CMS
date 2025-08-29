@@ -4,6 +4,9 @@ const PDFDocument = require('pdfkit');
 const axios = require('axios');
 const { database, logger } = require('../../shared');
 
+// Create service logger
+const serviceLogger = logger.createLogger('report-service');
+
 class ReportController {
   // Generate transaction report
   static async generateTransactionReport(req, res) {
@@ -70,7 +73,7 @@ class ReportController {
         });
       }
     } catch (error) {
-      logger.error('Error generating transaction report:', error);
+      serviceLogger.error('Error generating transaction report:', error);
       res.status(500).json({ error: 'Failed to generate transaction report' });
     }
   }
@@ -121,7 +124,7 @@ class ReportController {
         });
       }
     } catch (error) {
-      logger.error('Error generating balance report:', error);
+      serviceLogger.error('Error generating balance report:', error);
       res.status(500).json({ error: 'Failed to generate balance report' });
     }
   }
@@ -181,7 +184,7 @@ class ReportController {
         data: analytics
       });
     } catch (error) {
-      logger.error('Error generating analytics report:', error);
+      serviceLogger.error('Error generating analytics report:', error);
       res.status(500).json({ error: 'Failed to generate analytics report' });
     }
   }
@@ -215,7 +218,7 @@ class ReportController {
         data: cardUsage
       });
     } catch (error) {
-      logger.error('Error generating card usage report:', error);
+      serviceLogger.error('Error generating card usage report:', error);
       res.status(500).json({ error: 'Failed to generate card usage report' });
     }
   }
@@ -255,7 +258,7 @@ class ReportController {
         data: reportTypes
       });
     } catch (error) {
-      logger.error('Error getting report types:', error);
+      serviceLogger.error('Error getting report types:', error);
       res.status(500).json({ error: 'Failed to get report types' });
     }
   }
@@ -268,7 +271,7 @@ class ReportController {
       // This would typically fetch a previously generated report from storage
       res.status(501).json({ error: 'Report download not implemented yet' });
     } catch (error) {
-      logger.error('Error downloading report:', error);
+      serviceLogger.error('Error downloading report:', error);
       res.status(500).json({ error: 'Failed to download report' });
     }
   }

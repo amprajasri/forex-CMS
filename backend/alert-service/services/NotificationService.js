@@ -2,6 +2,9 @@ const nodemailer = require('nodemailer');
 const twilio = require('twilio');
 const { logger } = require('../../shared');
 
+// Create service logger
+const serviceLogger = logger.createLogger('notification-service');
+
 class NotificationService {
   static emailTransporter = null;
   static twilioClient = null;
@@ -18,7 +21,7 @@ class NotificationService {
           pass: process.env.SMTP_PASS
         }
       });
-      logger.info('Email transporter initialized');
+      serviceLogger.info('Email transporter initialized');
     }
 
     // Initialize Twilio client
@@ -27,7 +30,7 @@ class NotificationService {
         process.env.TWILIO_ACCOUNT_SID,
         process.env.TWILIO_AUTH_TOKEN
       );
-      logger.info('Twilio client initialized');
+      serviceLogger.info('Twilio client initialized');
     }
   }
 
@@ -35,7 +38,7 @@ class NotificationService {
   static async sendEmail({ to, subject, text, html, template = null, data = {} }) {
     try {
       if (!this.emailTransporter) {
-        logger.warn('Email transporter not configured');
+        serviceLogger.warn('Email transporter not configured');
         return false;
       }
 
@@ -55,10 +58,10 @@ class NotificationService {
       };
 
       const result = await this.emailTransporter.sendMail(mailOptions);
-      logger.info(`Email sent successfully to ${to}: ${result.messageId}`);
+      serviceLogger.info(`Email sent successfully to ${to}: ${result.messageId}`);
       return true;
     } catch (error) {
-      logger.error('Error sending email:', error);
+      serviceLogger.error('Error sending email:', error);
       return false;
     }
   }
@@ -67,7 +70,7 @@ class NotificationService {
   static async sendSMS({ to, message }) {
     try {
       if (!this.twilioClient) {
-        logger.warn('Twilio client not configured');
+        serviceLogger.warn('Twilio client not configured');
         return false;
       }
 
@@ -77,10 +80,10 @@ class NotificationService {
         to
       });
 
-      logger.info(`SMS sent successfully to ${to}: ${result.sid}`);
+      serviceLogger.info(`SMS sent successfully to ${to}: ${result.sid}`);
       return true;
     } catch (error) {
-      logger.error('Error sending SMS:', error);
+      serviceLogger.error('Error sending SMS:', error);
       return false;
     }
   }
@@ -89,10 +92,10 @@ class NotificationService {
   static async sendPushNotification({ userId, title, message, data = {} }) {
     try {
       // This would integrate with a push notification service like FCM
-      logger.info(`Push notification would be sent to user ${userId}: ${title}`);
+      serviceLogger.info(`Push notification would be sent to user ${userId}: ${title}`);
       return true;
     } catch (error) {
-      logger.error('Error sending push notification:', error);
+      serviceLogger.error('Error sending push notification:', error);
       return false;
     }
   }
@@ -171,7 +174,7 @@ class NotificationService {
         html: '<p>Notification from Forex CMS</p>'
       };
     } catch (error) {
-      logger.error('Error rendering email template:', error);
+      serviceLogger.error('Error rendering email template:', error);
       return {
         text: 'Notification from Forex CMS',
         html: '<p>Notification from Forex CMS</p>'
@@ -216,13 +219,13 @@ class NotificationService {
             break;
 
           default:
-            logger.warn(`Unknown notification channel: ${channel.type}`);
+            serviceLogger.warn(`Unknown notification channel: ${channel.type}`);
         }
       }
 
       return results;
     } catch (error) {
-      logger.error('Error sending multi-channel notification:', error);
+      serviceLogger.error('Error sending multi-channel notification:', error);
       return {};
     }
   }
@@ -257,7 +260,7 @@ class NotificationService {
         }
       };
     } catch (error) {
-      logger.error('Error getting user notification preferences:', error);
+      serviceLogger.error('Error getting user notification preferences:', error);
       return {
         email: true,
         sms: false,

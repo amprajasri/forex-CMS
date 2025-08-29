@@ -18,10 +18,7 @@
     "express-rate-limit": "^6.10.0",
     "dotenv": "^16.3.1",
     "axios": "^1.5.0",
-    "pdfkit": "^0.13.0",
-    "csv-writer": "^1.6.0",
-    "json2csv": "^6.1.0",
-    "xlsx": "^0.18.5"
+    "pdfkit": "^0.14.0"
   },
   "devDependencies": {
     "jest": "^29.6.2",

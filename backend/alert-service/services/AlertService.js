@@ -2,10 +2,11 @@ const { database, logger } = require('../../shared');
 
 class AlertService {
   static io = null;
+  static serviceLogger = logger.createLogger('alert-service');
 
   static initialize(socketIo) {
     this.io = socketIo;
-    logger.info('AlertService initialized with Socket.IO');
+    this.serviceLogger.info('AlertService initialized with Socket.IO');
   }
 
   // Create and send alert
@@ -41,10 +42,10 @@ class AlertService {
         });
       }
 
-      logger.info(`Alert created for user ${userId}: ${title}`);
+      this.servicethis.serviceLogger.info(`Alert created for user ${userId}: ${title}`);
       return alert;
     } catch (error) {
-      logger.error('Error creating alert:', error);
+      this.servicethis.serviceLogger.error('Error creating alert:', error);
       throw error;
     }
   }
@@ -71,7 +72,7 @@ class AlertService {
         }
       }
     } catch (error) {
-      logger.error('Error checking transaction alerts:', error);
+      this.serviceLogger.error('Error checking transaction alerts:', error);
     }
   }
 
@@ -114,7 +115,7 @@ class AlertService {
         }
       }
     } catch (error) {
-      logger.error('Error checking balance alerts:', error);
+      this.serviceLogger.error('Error checking balance alerts:', error);
     }
   }
 
@@ -166,7 +167,7 @@ class AlertService {
         await this.checkLocationBasedAlerts(user_id, location, transaction);
       }
     } catch (error) {
-      logger.error('Error checking fraud alerts:', error);
+      this.serviceLogger.error('Error checking fraud alerts:', error);
     }
   }
 
@@ -212,7 +213,7 @@ class AlertService {
         }
       }
     } catch (error) {
-      logger.error('Error checking exchange rate alerts:', error);
+      this.serviceLogger.error('Error checking exchange rate alerts:', error);
     }
   }
 
@@ -247,7 +248,7 @@ class AlertService {
 
       return true;
     } catch (error) {
-      logger.error('Error evaluating conditions:', error);
+      this.serviceLogger.error('Error evaluating conditions:', error);
       return false;
     }
   }
@@ -270,20 +271,20 @@ class AlertService {
 
           case 'email':
             // TODO: Implement email notification
-            logger.info(`Email notification would be sent for rule: ${rule.name}`);
+            this.serviceLogger.info(`Email notification would be sent for rule: ${rule.name}`);
             break;
 
           case 'sms':
             // TODO: Implement SMS notification
-            logger.info(`SMS notification would be sent for rule: ${rule.name}`);
+            this.serviceLogger.info(`SMS notification would be sent for rule: ${rule.name}`);
             break;
 
           default:
-            logger.warn(`Unknown action type: ${action.type}`);
+            this.serviceLogger.warn(`Unknown action type: ${action.type}`);
         }
       }
     } catch (error) {
-      logger.error('Error executing actions:', error);
+      this.serviceLogger.error('Error executing actions:', error);
     }
   }
 
@@ -313,7 +314,7 @@ class AlertService {
         });
       }
     } catch (error) {
-      logger.error('Error checking location alerts:', error);
+      this.serviceLogger.error('Error checking location alerts:', error);
     }
   }
 
@@ -328,7 +329,7 @@ class AlertService {
       const result = await database.query(query, [userId]);
       return parseInt(result.rows[0].unread_count);
     } catch (error) {
-      logger.error('Error getting unread count:', error);
+      this.serviceLogger.error('Error getting unread count:', error);
       return 0;
     }
   }
@@ -341,9 +342,9 @@ class AlertService {
         WHERE created_at < NOW() - INTERVAL '90 days'
       `;
       const result = await database.query(query);
-      logger.info(`Cleaned up ${result.rowCount} old alerts`);
+      this.serviceLogger.info(`Cleaned up ${result.rowCount} old alerts`);
     } catch (error) {
-      logger.error('Error cleaning up old alerts:', error);
+      this.serviceLogger.error('Error cleaning up old alerts:', error);
     }
   }
 }
