@@ -10,7 +10,6 @@ class Transaction {
       currencyId,
       exchangeRate,
       convertedAmount,
-      convertedCurrencyId,
       merchantName,
       merchantCategory,
       transactionDate,
@@ -24,18 +23,18 @@ class Transaction {
     const query = `
       INSERT INTO transactions (
         user_id, card_id, transaction_type, amount, currency_id,
-        exchange_rate, converted_amount, converted_currency_id,
+        exchange_rate, converted_amount,
         merchant_name, merchant_category, transaction_date,
         settlement_date, reference_number, bank_reference,
         description, location, status
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'COMPLETED'
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'COMPLETED'
       ) RETURNING *
     `;
 
     const values = [
       userId, cardId, transactionType, amount, currencyId,
-      exchangeRate, convertedAmount, convertedCurrencyId,
+      exchangeRate, convertedAmount,
       merchantName, merchantCategory, transactionDate,
       settlementDate, referenceNumber, bankReference,
       description, location
@@ -49,11 +48,9 @@ class Transaction {
     const query = `
       SELECT t.*, 
              c.code as currency_code, c.symbol as currency_symbol,
-             cc.code as converted_currency_code, cc.symbol as converted_currency_symbol,
              fc.card_number, fc.bank_name
       FROM transactions t
       LEFT JOIN currencies c ON t.currency_id = c.id
-      LEFT JOIN currencies cc ON t.converted_currency_id = cc.id
       LEFT JOIN forex_cards fc ON t.card_id = fc.id
       WHERE t.id = $1
     `;
@@ -66,11 +63,9 @@ class Transaction {
     let query = `
       SELECT t.*, 
              c.code as currency_code, c.symbol as currency_symbol,
-             cc.code as converted_currency_code, cc.symbol as converted_currency_symbol,
              fc.card_number, fc.bank_name
       FROM transactions t
       LEFT JOIN currencies c ON t.currency_id = c.id
-      LEFT JOIN currencies cc ON t.converted_currency_id = cc.id
       LEFT JOIN forex_cards fc ON t.card_id = fc.id
       WHERE t.user_id = $1
     `;

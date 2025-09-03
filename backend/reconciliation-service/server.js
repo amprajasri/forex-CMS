@@ -93,7 +93,7 @@ app.use('*', (req, res) => {
 // Initialize database connection
 const initializeServices = async () => {
   try {
-    await database.initialize();
+    database.initializeDatabase();
     serviceLogger.info('Database connected successfully');
 
     // Import and initialize reconciliation jobs

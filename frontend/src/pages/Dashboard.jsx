@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Container, Row, Col, Card, Alert, Button } from 'react-bootstrap';
+import { Container, Row, Col, Card, Button } from 'react-bootstrap';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchTransactions } from '../store/slices/transactionSlice';
 import { fetchExchangeRates } from '../store/slices/exchangeSlice';
@@ -33,13 +33,36 @@ const Dashboard = () => {
     { currency: 'JPY', symbol: '¥', balance: 185750, change: -2340 },
   ];
 
-  // Sample exchange rates (this would come from the actual rates API)
-  const sampleRates = [
-    { pair: 'USD/EUR', rate: 0.8456, change: +0.0023 },
-    { pair: 'USD/GBP', rate: 0.7834, change: -0.0012 },
-    { pair: 'USD/JPY', rate: 148.75, change: +1.25 },
-    { pair: 'EUR/GBP', rate: 0.8654, change: +0.0045 },
-  ];
+  // Format real exchange rates for display
+  const formatExchangeRates = (rates) => {
+    // Handle cases where rates is not an array or is empty
+    if (!rates || !Array.isArray(rates) || rates.length === 0) {
+      return [];
+    }
+    
+    // Group rates by from_currency and create pairs
+    const ratePairs = [];
+    const processedPairs = new Set();
+    
+    rates.forEach(rate => {
+      const pairKey = `${rate.from_currency}/${rate.to_currency}`;
+      if (!processedPairs.has(pairKey) && rate.from_currency !== rate.to_currency) {
+        ratePairs.push({
+          pair: pairKey,
+          rate: parseFloat(rate.rate).toFixed(4),
+          change: 0, // Rate change calculation would need historical data
+          from_currency: rate.from_currency,
+          to_currency: rate.to_currency
+        });
+        processedPairs.add(pairKey);
+      }
+    });
+    
+    // Return top 4 pairs for display
+    return ratePairs.slice(0, 4);
+  };
+
+  const displayRates = formatExchangeRates(rates);
 
   return (
     <Container fluid>
@@ -150,24 +173,35 @@ const Dashboard = () => {
                     <span className="visually-hidden">Loading...</span>
                   </div>
                 </div>
-              ) : (
+              ) : displayRates.length > 0 ? (
                 <div className="list-group list-group-flush">
-                  {sampleRates.map((rate, index) => (
+                  {displayRates.map((rate, index) => (
                     <div key={index} className="list-group-item border-0 py-3">
                       <div className="d-flex justify-content-between align-items-center">
                         <div>
                           <h6 className="mb-1">{rate.pair}</h6>
-                          <small className={`d-flex align-items-center ${rate.change >= 0 ? 'text-success' : 'text-danger'}`}>
-                            {rate.change >= 0 ? <FaArrowUp className="me-1" /> : <FaArrowDown className="me-1" />}
-                            {Math.abs(rate.change).toFixed(4)}
+                          <small className="text-muted">
+                            Live Rate
                           </small>
                         </div>
                         <div className="fw-bold">
-                          {rate.rate.toFixed(4)}
+                          {rate.rate}
                         </div>
                       </div>
                     </div>
                   ))}
+                </div>
+              ) : (
+                <div className="text-center py-4 text-muted">
+                  <FaExchangeAlt size={48} className="mb-3 opacity-50" />
+                  <p>No exchange rates available</p>
+                  <Button 
+                    variant="primary" 
+                    size="sm" 
+                    onClick={() => dispatch(fetchExchangeRates())}
+                  >
+                    Refresh Rates
+                  </Button>
                 </div>
               )}
             </Card.Body>

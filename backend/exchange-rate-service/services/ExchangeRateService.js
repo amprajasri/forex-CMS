@@ -1,3 +1,7 @@
+// Load environment variables - ensure they're available when this module is imported
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+
 const axios = require('axios');
 const { database, logger } = require('../../shared');
 
@@ -6,34 +10,56 @@ const serviceLogger = logger.createLogger('exchange-rate-service');
 class ExchangeRateService {
   static async fetchRatesFromAPI() {
     try {
-      // Using a free exchange rate API (replace with your preferred provider)
-      const API_KEY = process.env.EXCHANGE_API_KEY || 'demo_key';
-      const BASE_URL = 'https://api.exchangerate-api.com/v4/latest/USD';
+      // Using the real Exchange Rate API with the provided key
+      const API_KEY = process.env.EXCHANGE_RATE_API_KEY;
       
-      const response = await axios.get(BASE_URL, {
+      // Debug logging
+      const envPath = path.resolve(__dirname, '../.env');
+      serviceLogger.info('Environment check', {
+        hasApiKey: !!API_KEY,
+        apiKeyLength: API_KEY ? API_KEY.length : 0,
+        nodeEnv: process.env.NODE_ENV,
+        envPath: envPath,
+        envFileExists: require('fs').existsSync(envPath),
+        allEnvKeys: Object.keys(process.env).filter(key => key.includes('EXCHANGE')),
+        cwdPath: process.cwd(),
+        dirname: __dirname
+      });
+      
+      if (!API_KEY) {
+        throw new Error('Exchange Rate API key is not configured');
+      }
+
+      // Use the v6 API endpoint format as shown in your example
+      const url = `https://v6.exchangerate-api.com/v6/${API_KEY}/latest/USD`;
+      
+      const response = await axios.get(url, {
         timeout: 10000
       });
 
-      if (response.data && response.data.rates) {
-        return response.data.rates;
+      serviceLogger.info('API Response received', {
+        status: response.status,
+        hasData: !!response.data,
+        dataKeys: response.data ? Object.keys(response.data) : [],
+        hasRates: response.data ? !!response.data.conversion_rates : false,
+        result: response.data ? response.data.result : null
+      });
+
+      if (response.data && response.data.result === 'success' && response.data.conversion_rates) {
+        serviceLogger.info('Successfully fetched rates from API', { 
+          ratesCount: Object.keys(response.data.conversion_rates).length,
+          baseCode: response.data.base_code
+        });
+        return response.data.conversion_rates;
       }
 
       throw new Error('Invalid API response format');
     } catch (error) {
       serviceLogger.error('Failed to fetch rates from API', { error: error.message });
       
-      // Fallback to mock data for demo
-      return {
-        EUR: 0.8456,
-        GBP: 0.7834,
-        JPY: 148.75,
-        AUD: 1.5234,
-        CAD: 1.3567,
-        CHF: 0.8923,
-        CNY: 7.2845,
-        INR: 83.2451,
-        SGD: 1.3421
-      };
+      // Return null instead of fallback data to indicate failure
+      // The calling function should handle this appropriately
+      throw new Error(`Exchange rate API is not available: ${error.message}`);
     }
   }
 

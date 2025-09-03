@@ -240,8 +240,8 @@ JWT_REFRESH_EXPIRE=7d
 
 **External APIs:**
 ```env
-EXCHANGE_API_KEY=your-exchange-api-key
-EXCHANGE_API_URL=https://api.exchangerate-api.com/v4/latest
+EXCHANGE_API_KEY=56e664039987af5dcf2eef6d
+EXCHANGE_API_URL=https://v6.exchangerate-api.com/v6/56e664039987af5dcf2eef6d/latest
 ```
 
 **Email Configuration:**

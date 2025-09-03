@@ -7,7 +7,9 @@ export const fetchExchangeRates = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await exchangeService.getCurrentRates();
-      return response.data;
+      // The API returns { success: true, data: { rates: [...], lastUpdated: ... } }
+      // We need to return { rates: [...], lastUpdated: ... }
+      return response.data.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch exchange rates');
     }

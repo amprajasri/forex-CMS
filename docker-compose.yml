@@ -100,8 +100,8 @@ services:
       - DATABASE_URL=postgresql://neondb_owner:password@ep-xxxx.ap-southeast-1.aws.neon.tech/forexCard?sslmode=require
       - JWT_SECRET=your-super-secret-jwt-key-change-in-production
       - REDIS_URL=redis://default:7rSrdwYyhXkBGjYiTgBPVbn66BUeL3Nd@redis-19833.c251.east-us-mz.azure.redns.redis-cloud.com:19833
-      - EXCHANGE_API_KEY=your-exchange-api-key
-      - EXCHANGE_API_URL=https://api.exchangerate-api.com/v4/latest
+      - EXCHANGE_API_KEY=56e664039987af5dcf2eef6d
+      - EXCHANGE_API_URL=https://v6.exchangerate-api.com/v6/56e664039987af5dcf2eef6d/latest
     ports:
       - "3003:3003"
     depends_on:

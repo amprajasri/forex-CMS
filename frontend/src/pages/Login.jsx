@@ -145,24 +145,6 @@ const Login = () => {
                   )}
                 </Button>
 
-                {/* Test Button - Remove after testing */}
-                <Button
-                  variant="warning"
-                  className="w-100 mb-3"
-                  onClick={() => {
-                    console.log('Test button clicked, navigating to dashboard');
-                    // Try both methods
-                    navigate('/dashboard');
-                    // Fallback to window.location
-                    setTimeout(() => {
-                      window.location.href = '/dashboard';
-                    }, 500);
-                  }}
-                  size="lg"
-                >
-                  🚀 Test Dashboard (No Auth)
-                </Button>
-
                 <div className="text-center">
                   <p className="mb-0">
                     Don't have an account?{' '}
