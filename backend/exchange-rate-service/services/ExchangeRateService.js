@@ -1,6 +1,8 @@
 // Load environment variables - ensure they're available when this module is imported
 const path = require('path');
+// Load from both the service's .env and the root .env
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+require('dotenv').config({ path: path.resolve(__dirname, '../../../.env') });
 
 const axios = require('axios');
 const { database, logger } = require('../../shared');
@@ -91,17 +93,17 @@ class ExchangeRateService {
         const currencyId = currencyMap[currencyCode];
         if (currencyId) {
           await database.query(`
-            INSERT INTO exchange_rates (from_currency_id, to_currency_id, rate, rate_date, source, is_current)
+            INSERT INTO exchange_rates (base_currency_id, target_currency_id, rate, rate_date, source, is_current)
             VALUES ($1, $2, $3, CURRENT_DATE, 'API', true)
-            ON CONFLICT (from_currency_id, to_currency_id, rate_date, source)
+            ON CONFLICT (base_currency_id, target_currency_id, rate_date, source)
             DO UPDATE SET rate = $3, is_current = true
           `, [usdId, currencyId, rate]);
 
           // Also insert reverse rate
           await database.query(`
-            INSERT INTO exchange_rates (from_currency_id, to_currency_id, rate, rate_date, source, is_current)
+            INSERT INTO exchange_rates (base_currency_id, target_currency_id, rate, rate_date, source, is_current)
             VALUES ($1, $2, $3, CURRENT_DATE, 'API', true)
-            ON CONFLICT (from_currency_id, to_currency_id, rate_date, source)
+            ON CONFLICT (base_currency_id, target_currency_id, rate_date, source)
             DO UPDATE SET rate = $3, is_current = true
           `, [currencyId, usdId, 1 / rate]);
         }
@@ -129,8 +131,8 @@ class ExchangeRateService {
           tc.symbol as to_symbol,
           er.created_at
         FROM exchange_rates er
-        JOIN currencies fc ON er.from_currency_id = fc.id
-        JOIN currencies tc ON er.to_currency_id = tc.id
+        JOIN currencies fc ON er.base_currency_id = fc.id
+        JOIN currencies tc ON er.target_currency_id = tc.id
         WHERE er.is_current = true
         ORDER BY fc.code, tc.code
       `;
@@ -158,8 +160,8 @@ class ExchangeRateService {
       const query = `
         SELECT er.rate
         FROM exchange_rates er
-        JOIN currencies fc ON er.from_currency_id = fc.id
-        JOIN currencies tc ON er.to_currency_id = tc.id
+        JOIN currencies fc ON er.base_currency_id = fc.id
+        JOIN currencies tc ON er.target_currency_id = tc.id
         WHERE fc.code = $1 AND tc.code = $2 AND er.is_current = true
         LIMIT 1
       `;
@@ -194,8 +196,8 @@ class ExchangeRateService {
           er.rate_date,
           er.created_at
         FROM exchange_rates er
-        JOIN currencies fc ON er.from_currency_id = fc.id
-        JOIN currencies tc ON er.to_currency_id = tc.id
+        JOIN currencies fc ON er.base_currency_id = fc.id
+        JOIN currencies tc ON er.target_currency_id = tc.id
         WHERE fc.code = $1 AND tc.code = $2 
         AND er.rate_date >= CURRENT_DATE - INTERVAL '${days} days'
         ORDER BY er.rate_date DESC
