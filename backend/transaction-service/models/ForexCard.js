@@ -18,6 +18,9 @@ class ForexCard {
     this.monthly_limit = data.monthly_limit;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
+    // Additional fields from joined queries
+    this.balances = data.balances;
+    this.transaction_count = parseInt(data.transaction_count) || 0;
   }
 
   // Find all cards by user ID with their balances
@@ -38,12 +41,18 @@ class ForexCard {
               )
             ) FILTER (WHERE cb.id IS NOT NULL), 
             '[]'
-          ) as balances
+          ) as balances,
+          COALESCE(transaction_counts.count, 0) as transaction_count
         FROM cards c
         LEFT JOIN card_balances cb ON c.id = cb.card_id
         LEFT JOIN currencies curr ON cb.currency_id = curr.id
+        LEFT JOIN (
+          SELECT card_id, COUNT(*) as count
+          FROM transactions
+          GROUP BY card_id
+        ) transaction_counts ON c.id = transaction_counts.card_id
         WHERE c.user_id = $1 AND c.is_active = true
-        GROUP BY c.id
+        GROUP BY c.id, transaction_counts.count
         ORDER BY c.created_at DESC
       `;
       

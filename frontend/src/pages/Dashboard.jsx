@@ -8,7 +8,8 @@ import {
   FaCreditCard,
   FaArrowUp,
   FaArrowDown,
-  FaPlus
+  FaPlus,
+  FaSync
 } from 'react-icons/fa';
 import cardService from '../services/cardService';
 
@@ -51,6 +52,28 @@ const Dashboard = () => {
     fetchUserCards();
   }, [dispatch]);
 
+  // Refresh cards when user returns to the dashboard (e.g., from card details)
+  useEffect(() => {
+    const handleFocus = () => {
+      fetchUserCards();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchUserCards();
+      }
+    };
+
+    // Refresh data when window gets focus
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   const fetchUserCards = async () => {
     try {
       setIsLoadingCards(true);
@@ -58,6 +81,17 @@ const Dashboard = () => {
       console.log('Cards API response:', response);
       console.log('Cards data:', response.data);
       console.log('Cards array:', response.data.data.cards);
+      
+      // Debug individual card data
+      if (response.data.data.cards && response.data.data.cards.length > 0) {
+        response.data.data.cards.forEach((card, index) => {
+          console.log(`Card ${index}:`, card);
+          console.log(`Card ${index} balances:`, card.balances);
+          console.log(`Card ${index} balances length:`, card.balances ? card.balances.length : 0);
+          console.log(`Card ${index} transaction_count:`, card.transaction_count);
+        });
+      }
+      
       setCards(response.data.data.cards || []);
       setError(null);
     } catch (err) {
@@ -133,14 +167,25 @@ const Dashboard = () => {
               <h1 className="h3 mb-0">Welcome back, {user?.firstName}!</h1>
               <p className="text-muted">Here's your forex cards overview</p>
             </div>
-            <Button 
-              variant="primary" 
-              onClick={() => setShowAddCardModal(true)}
-              className="d-flex align-items-center"
-            >
-              <FaPlus className="me-2" />
-              Add New Card
-            </Button>
+            <div className="d-flex gap-2">
+              <Button 
+                variant="outline-secondary" 
+                onClick={fetchUserCards}
+                disabled={isLoadingCards}
+                className="d-flex align-items-center"
+              >
+                <FaSync className={`me-2 ${isLoadingCards ? 'fa-spin' : ''}`} />
+                Refresh
+              </Button>
+              <Button 
+                variant="primary" 
+                onClick={() => setShowAddCardModal(true)}
+                className="d-flex align-items-center"
+              >
+                <FaPlus className="me-2" />
+                Add New Card
+              </Button>
+            </div>
           </div>
         </Col>
       </Row>
@@ -183,7 +228,7 @@ const Dashboard = () => {
                   <div className="mt-3">
                     <div className="d-flex justify-content-between align-items-center mb-2">
                       <small className="text-muted">Currencies</small>
-                      <small className="text-muted">{card.currency_count || 0}</small>
+                      <small className="text-muted">{card.balances ? card.balances.length : 0}</small>
                     </div>
                     
                     {card.balances && card.balances.length > 0 ? (
