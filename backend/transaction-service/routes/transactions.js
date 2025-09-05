@@ -4,12 +4,6 @@ const TransactionController = require('../controllers/TransactionController');
 
 const router = express.Router();
 
-// GET /api/transactions - Get all transactions for user
-router.get('/', TransactionController.getTransactions);
-
-// GET /api/transactions/summary - Get transaction summary
-router.get('/summary', TransactionController.getTransactionSummary);
-
 // GET /api/transactions/:transactionId - Get specific transaction
 router.get('/:transactionId', TransactionController.getTransactionById);
 
@@ -24,5 +18,12 @@ router.put('/:transactionId', TransactionController.updateTransaction);
 
 // DELETE /api/transactions/:transactionId - Delete transaction
 router.delete('/:transactionId', TransactionController.deleteTransaction);
+
+// Card-specific routes
+// GET /api/transactions/card/:cardId - Get all transactions for specific card
+router.get('/card/:cardId', TransactionController.getTransactionsByCard);
+
+// GET /api/transactions/card/:cardId/summary - Get transaction summary for specific card
+router.get('/card/:cardId/summary', TransactionController.getTransactionSummary);
 
 module.exports = router;

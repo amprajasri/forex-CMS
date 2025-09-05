@@ -1,37 +1,97 @@
-import React, { useEffect } from 'react';
-import { Container, Row, Col, Card, Button } from 'react-bootstrap';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Container, Row, Col, Card, Button, Modal, Form, Spinner, Alert } from 'react-bootstrap';
 import { useSelector, useDispatch } from 'react-redux';
-import { fetchTransactions } from '../store/slices/transactionSlice';
 import { fetchExchangeRates } from '../store/slices/exchangeSlice';
 import { 
-  FaWallet, 
   FaExchangeAlt, 
-  FaChartLine, 
   FaCreditCard,
   FaArrowUp,
-  FaArrowDown 
+  FaArrowDown,
+  FaPlus
 } from 'react-icons/fa';
+import cardService from '../services/cardService';
 
 const Dashboard = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
-  const { transactions, isLoading: transactionsLoading } = useSelector((state) => state.transactions);
   const { rates, isLoading: ratesLoading, lastUpdated } = useSelector((state) => state.exchange);
 
+  const [cards, setCards] = useState([]);
+  const [isLoadingCards, setIsLoadingCards] = useState(true);
+  const [showAddCardModal, setShowAddCardModal] = useState(false);
+  const [error, setError] = useState(null);
+  
+  const [newCard, setNewCard] = useState({
+    cardNumber: '',
+    bankName: '',
+    expiryDate: '',
+    currency: 'USD', // Default to USD
+    dailyLimit: 10000,
+    monthlyLimit: 100000
+  });
+
+  // Available currencies
+  const availableCurrencies = [
+    { code: 'USD', name: 'US Dollar', symbol: '$' },
+    { code: 'EUR', name: 'Euro', symbol: '€' },
+    { code: 'GBP', name: 'British Pound', symbol: '£' },
+    { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
+    { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
+    { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$' },
+    { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
+    { code: 'JPY', name: 'Japanese Yen', symbol: '¥' },
+    { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
+    { code: 'AED', name: 'UAE Dirham', symbol: 'AED' }
+  ];
+
   useEffect(() => {
-    dispatch(fetchTransactions({ limit: 5 }));
     dispatch(fetchExchangeRates());
+    fetchUserCards();
   }, [dispatch]);
 
-  const recentTransactions = transactions.slice(0, 5);
+  const fetchUserCards = async () => {
+    try {
+      setIsLoadingCards(true);
+      const response = await cardService.getCards();
+      console.log('Cards API response:', response);
+      console.log('Cards data:', response.data);
+      console.log('Cards array:', response.data.data.cards);
+      setCards(response.data.data.cards || []);
+      setError(null);
+    } catch (err) {
+      setError('Failed to load cards');
+      console.error('Error fetching cards:', err);
+    } finally {
+      setIsLoadingCards(false);
+    }
+  };
 
-  // Sample data for balances (this would come from the actual balance API)
-  const sampleBalances = [
-    { currency: 'USD', symbol: '$', balance: 2450.75, change: +125.50 },
-    { currency: 'EUR', symbol: '€', balance: 1890.25, change: -45.25 },
-    { currency: 'GBP', symbol: '£', balance: 1250.00, change: +78.90 },
-    { currency: 'JPY', symbol: '¥', balance: 185750, change: -2340 },
-  ];
+  const handleAddCard = async (e) => {
+    e.preventDefault();
+    try {
+      // Always set card type to FOREX
+      const cardData = {
+        ...newCard,
+        cardType: 'FOREX'
+      };
+      await cardService.createCard(cardData);
+      setShowAddCardModal(false);
+      setNewCard({
+        cardNumber: '',
+        bankName: '',
+        expiryDate: '',
+        currency: 'USD', // Reset to default USD
+        dailyLimit: 10000,
+        monthlyLimit: 100000
+      });
+      fetchUserCards();
+    } catch (err) {
+      setError('Failed to create card');
+      console.error('Error creating card:', err);
+    }
+  };
 
   // Format real exchange rates for display
   const formatExchangeRates = (rates) => {
@@ -68,140 +128,153 @@ const Dashboard = () => {
     <Container fluid>
       <Row className="mb-4">
         <Col>
-          <h1 className="h3 mb-0">Welcome back, {user?.firstName}!</h1>
-          <p className="text-muted">Here's your forex account overview</p>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h1 className="h3 mb-0">Welcome back, {user?.firstName}!</h1>
+              <p className="text-muted">Here's your forex cards overview</p>
+            </div>
+            <Button 
+              variant="primary" 
+              onClick={() => setShowAddCardModal(true)}
+              className="d-flex align-items-center"
+            >
+              <FaPlus className="me-2" />
+              Add New Card
+            </Button>
+          </div>
         </Col>
       </Row>
 
-      {/* Balance Cards */}
+      {error && (
+        <Row className="mb-4">
+          <Col>
+            <Alert variant="danger">{error}</Alert>
+          </Col>
+        </Row>
+      )}
+
+      {/* Cards */}
       <Row className="mb-4">
-        {sampleBalances.map((balance, index) => (
-          <Col md={6} lg={3} key={index} className="mb-3">
-            <Card className="h-100 border-0 shadow-sm">
+        {isLoadingCards ? (
+          <Col className="text-center">
+            <Spinner animation="border" variant="primary" />
+            <p className="mt-2">Loading your cards...</p>
+          </Col>
+        ) : cards.length > 0 ? (
+          cards.map((card) => (
+            <Col md={6} lg={4} key={card.id} className="mb-3">
+              <Card 
+                className="h-100 border-0 shadow-sm card-hover" 
+                style={{ cursor: 'pointer' }}
+                onClick={() => navigate(`/cards/${card.id}`)}
+              >
+                <Card.Body>
+                  <div className="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                      <h6 className="text-muted mb-1">{card.bank_name}</h6>
+                      <h5 className="mb-0">Forex Card</h5>
+                      <small className="text-muted">•••• •••• •••• {card.card_number.slice(-4)}</small>
+                    </div>
+                    <div className="text-primary">
+                      <FaCreditCard size={24} />
+                    </div>
+                  </div>
+                  
+                  <div className="mt-3">
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <small className="text-muted">Currencies</small>
+                      <small className="text-muted">{card.currency_count || 0}</small>
+                    </div>
+                    
+                    {card.balances && card.balances.length > 0 ? (
+                      <div className="mb-2">
+                        {card.balances.slice(0, 2).map((balance, idx) => (
+                          <div key={idx} className="d-flex justify-content-between align-items-center">
+                            <small>{balance.currency_code}</small>
+                            <small className="fw-bold">
+                              {balance.currency_symbol}{parseFloat(balance.available_balance).toLocaleString()}
+                            </small>
+                          </div>
+                        ))}
+                        {card.balances.length > 2 && (
+                          <small className="text-muted">+{card.balances.length - 2} more</small>
+                        )}
+                      </div>
+                    ) : (
+                      <small className="text-muted">No balances added yet</small>
+                    )}
+                    
+                    <div className="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                      <small className="text-muted">Transactions</small>
+                      <small className="text-muted">{card.transaction_count || 0}</small>
+                    </div>
+                  </div>
+                </Card.Body>
+              </Card>
+            </Col>
+          ))
+        ) : (
+          <Col>
+            <Card className="border-0 shadow-sm text-center py-5">
               <Card.Body>
-                <div className="d-flex justify-content-between align-items-start">
-                  <div>
-                    <h6 className="text-muted mb-1">{balance.currency} Balance</h6>
-                    <h4 className="mb-1">
-                      {balance.symbol}{balance.balance.toLocaleString()}
-                    </h4>
-                    <small className={`d-flex align-items-center ${balance.change >= 0 ? 'text-success' : 'text-danger'}`}>
-                      {balance.change >= 0 ? <FaArrowUp className="me-1" /> : <FaArrowDown className="me-1" />}
-                      {balance.symbol}{Math.abs(balance.change).toLocaleString()}
-                    </small>
-                  </div>
-                  <div className="text-primary">
-                    <FaWallet size={24} />
-                  </div>
-                </div>
+                <FaCreditCard size={64} className="text-muted mb-3" />
+                <h5>No Cards Yet</h5>
+                <p className="text-muted">Get started by adding your first forex card</p>
+                <Button variant="primary" onClick={() => setShowAddCardModal(true)}>
+                  <FaPlus className="me-2" />
+                  Add Your First Card
+                </Button>
               </Card.Body>
             </Card>
           </Col>
-        ))}
+        )}
       </Row>
 
       <Row>
-        {/* Recent Transactions */}
-        <Col lg={8} className="mb-4">
-          <Card className="border-0 shadow-sm">
-            <Card.Header className="bg-white border-0 py-3">
-              <div className="d-flex justify-content-between align-items-center">
-                <h5 className="mb-0">
-                  <FaCreditCard className="me-2 text-primary" />
-                  Recent Transactions
-                </h5>
-                <Button variant="outline-primary" size="sm" href="/transactions">
-                  View All
-                </Button>
-              </div>
-            </Card.Header>
-            <Card.Body className="p-0">
-              {transactionsLoading ? (
-                <div className="text-center py-4">
-                  <div className="spinner-border spinner-border-sm" role="status">
-                    <span className="visually-hidden">Loading...</span>
-                  </div>
-                </div>
-              ) : recentTransactions.length > 0 ? (
-                <div className="list-group list-group-flush">
-                  {recentTransactions.map((transaction, index) => (
-                    <div key={index} className="list-group-item border-0 py-3">
-                      <div className="d-flex justify-content-between align-items-center">
-                        <div>
-                          <h6 className="mb-1">{transaction.merchant_name || 'Transaction'}</h6>
-                          <small className="text-muted">
-                            {new Date(transaction.transaction_date).toLocaleDateString()}
-                          </small>
-                        </div>
-                        <div className={`fw-bold ${transaction.transaction_type === 'CREDIT' ? 'text-success' : 'text-danger'}`}>
-                          {transaction.transaction_type === 'CREDIT' ? '+' : '-'}
-                          ${transaction.amount}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4 text-muted">
-                  <FaCreditCard size={48} className="mb-3 opacity-50" />
-                  <p>No transactions yet</p>
-                  <Button variant="primary" size="sm">Add Transaction</Button>
-                </div>
-              )}
-            </Card.Body>
-          </Card>
-        </Col>
-
         {/* Exchange Rates */}
-        <Col lg={4} className="mb-4">
+        <Col lg={12} className="mb-4">
           <Card className="border-0 shadow-sm">
             <Card.Header className="bg-white border-0 py-3">
               <h5 className="mb-0">
                 <FaExchangeAlt className="me-2 text-primary" />
-                Live Exchange Rates
+                Current Exchange Rates
               </h5>
               {lastUpdated && (
                 <small className="text-muted">
-                  Updated: {new Date(lastUpdated).toLocaleTimeString()}
+                  Last updated: {new Date(lastUpdated).toLocaleString()}
                 </small>
               )}
             </Card.Header>
-            <Card.Body className="p-0">
+            <Card.Body>
               {ratesLoading ? (
-                <div className="text-center py-4">
-                  <div className="spinner-border spinner-border-sm" role="status">
-                    <span className="visually-hidden">Loading...</span>
-                  </div>
+                <div className="text-center py-3">
+                  <Spinner animation="border" size="sm" />
+                  <span className="ms-2">Loading rates...</span>
                 </div>
               ) : displayRates.length > 0 ? (
-                <div className="list-group list-group-flush">
+                <Row>
                   {displayRates.map((rate, index) => (
-                    <div key={index} className="list-group-item border-0 py-3">
-                      <div className="d-flex justify-content-between align-items-center">
-                        <div>
-                          <h6 className="mb-1">{rate.pair}</h6>
-                          <small className="text-muted">
-                            Live Rate
-                          </small>
-                        </div>
-                        <div className="fw-bold">
-                          {rate.rate}
+                    <Col sm={6} md={3} key={index} className="mb-3">
+                      <div className="p-3 bg-light rounded">
+                        <div className="d-flex justify-content-between align-items-center">
+                          <div>
+                            <strong>{rate.pair}</strong>
+                            <div className="text-primary h5 mb-0">{rate.rate}</div>
+                          </div>
+                          <div className={`text-${rate.change >= 0 ? 'success' : 'danger'} text-end`}>
+                            <small className="d-flex align-items-center">
+                              {rate.change >= 0 ? <FaArrowUp /> : <FaArrowDown />}
+                              <span className="ms-1">{Math.abs(rate.change).toFixed(4)}</span>
+                            </small>
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    </Col>
                   ))}
-                </div>
+                </Row>
               ) : (
-                <div className="text-center py-4 text-muted">
-                  <FaExchangeAlt size={48} className="mb-3 opacity-50" />
-                  <p>No exchange rates available</p>
-                  <Button 
-                    variant="primary" 
-                    size="sm" 
-                    onClick={() => dispatch(fetchExchangeRates())}
-                  >
-                    Refresh Rates
-                  </Button>
+                <div className="text-center py-3 text-muted">
+                  <p>Exchange rates will appear here</p>
                 </div>
               )}
             </Card.Body>
@@ -209,47 +282,110 @@ const Dashboard = () => {
         </Col>
       </Row>
 
-      {/* Quick Actions */}
-      <Row>
-        <Col>
-          <Card className="border-0 shadow-sm">
-            <Card.Header className="bg-white border-0 py-3">
-              <h5 className="mb-0">
-                <FaChartLine className="me-2 text-primary" />
-                Quick Actions
-              </h5>
-            </Card.Header>
-            <Card.Body>
-              <Row>
-                <Col md={3} className="mb-3">
-                  <Button variant="outline-primary" className="w-100" size="lg">
-                    <FaCreditCard className="me-2" />
-                    Add Transaction
-                  </Button>
-                </Col>
-                <Col md={3} className="mb-3">
-                  <Button variant="outline-success" className="w-100" size="lg">
-                    <FaExchangeAlt className="me-2" />
-                    Currency Converter
-                  </Button>
-                </Col>
-                <Col md={3} className="mb-3">
-                  <Button variant="outline-info" className="w-100" size="lg">
-                    <FaChartLine className="me-2" />
-                    Generate Report
-                  </Button>
-                </Col>
-                <Col md={3} className="mb-3">
-                  <Button variant="outline-warning" className="w-100" size="lg">
-                    <FaWallet className="me-2" />
-                    Add Forex Card
-                  </Button>
-                </Col>
-              </Row>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
+      {/* Add Card Modal */}
+      <Modal show={showAddCardModal} onHide={() => setShowAddCardModal(false)} size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>Add New Card</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form onSubmit={handleAddCard}>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Card Number</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="1234 5678 9012 3456"
+                    value={newCard.cardNumber}
+                    onChange={(e) => setNewCard({...newCard, cardNumber: e.target.value})}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Bank Name</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. HDFC Bank"
+                    value={newCard.bankName}
+                    onChange={(e) => setNewCard({...newCard, bankName: e.target.value})}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Expiry Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    value={newCard.expiryDate}
+                    onChange={(e) => setNewCard({...newCard, expiryDate: e.target.value})}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Default Currency</Form.Label>
+                  <Form.Select
+                    value={newCard.currency}
+                    onChange={(e) => setNewCard({...newCard, currency: e.target.value})}
+                    required
+                  >
+                    {availableCurrencies.map((currency) => (
+                      <option key={currency.code} value={currency.code}>
+                        {currency.code} - {currency.name} ({currency.symbol})
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Daily Limit</Form.Label>
+                  <Form.Control
+                    type="number"
+                    value={newCard.dailyLimit}
+                    onChange={(e) => setNewCard({...newCard, dailyLimit: parseFloat(e.target.value)})}
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Monthly Limit</Form.Label>
+                  <Form.Control
+                    type="number"
+                    value={newCard.monthlyLimit}
+                    onChange={(e) => setNewCard({...newCard, monthlyLimit: parseFloat(e.target.value)})}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowAddCardModal(false)}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={handleAddCard}>
+            Add Card
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <style>{`
+        .card-hover {
+          transition: transform 0.2s ease-in-out;
+        }
+        .card-hover:hover {
+          transform: translateY(-2px);
+        }
+      `}</style>
     </Container>
   );
 };

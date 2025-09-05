@@ -8,39 +8,54 @@ class TransactionController {
   static async createTransaction(req, res) {
     try {
       const userId = req.user.id;
-      const transactionData = { ...req.body, userId };
+      const { 
+        cardId, 
+        type, 
+        amount, 
+        currencyId, 
+        merchantName, 
+        description 
+      } = req.body;
+
+      // Validate required fields
+      if (!cardId || !type || !amount || !currencyId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Missing required fields: cardId, type, amount, currencyId'
+        });
+      }
 
       // Validate card belongs to user
-      const card = await ForexCard.findById(transactionData.cardId);
+      const card = await ForexCard.findById(cardId);
       if (!card || card.user_id !== userId) {
         return res.status(404).json({
           success: false,
-          message: 'Forex card not found'
+          message: 'Card not found or does not belong to user'
         });
       }
+
+      // Create transaction
+      const transactionData = {
+        accountId: cardId, // account_id in the transactions table points to card
+        type,
+        amount: parseFloat(amount),
+        currencyId,
+        merchantName,
+        description,
+        referenceNumber: `TXN-${Date.now()}-${Math.random().toString(36).substring(7).toUpperCase()}`
+      };
 
       const transaction = await Transaction.create(transactionData);
 
       // Update card balance
-      if (transactionData.transactionType === 'DEBIT' || transactionData.transactionType === 'WITHDRAWAL') {
-        await ForexCard.updateBalance(
-          transactionData.cardId,
-          transactionData.currencyId,
-          parseFloat(transactionData.amount),
-          'SUBTRACT'
-        );
-      } else if (transactionData.transactionType === 'CREDIT' || transactionData.transactionType === 'LOAD') {
-        await ForexCard.updateBalance(
-          transactionData.cardId,
-          transactionData.currencyId,
-          parseFloat(transactionData.amount),
-          'ADD'
-        );
-      }
+      await ForexCard.updateBalance(cardId, currencyId, parseFloat(amount), type);
 
       serviceLogger.info('Transaction created successfully', { 
         transactionId: transaction.id, 
-        userId 
+        userId,
+        cardId,
+        type,
+        amount
       });
 
       res.status(201).json({
@@ -59,16 +74,27 @@ class TransactionController {
     }
   }
 
-  static async getTransactions(req, res) {
+  static async getTransactionsByCard(req, res) {
     try {
       const userId = req.user.id;
+      const { cardId } = req.params;
+      
+      // Validate card belongs to user
+      const card = await ForexCard.findById(cardId);
+      if (!card || card.user_id !== userId) {
+        return res.status(404).json({
+          success: false,
+          message: 'Card not found or does not belong to user'
+        });
+      }
+
       const filters = {
         ...req.query,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20
       };
 
-      const result = await Transaction.findByUserId(userId, filters);
+      const result = await Transaction.findByCardId(cardId, filters);
 
       res.json({
         success: true,
@@ -76,7 +102,11 @@ class TransactionController {
       });
 
     } catch (error) {
-      serviceLogger.error('Get transactions error', { error: error.message, userId: req.user?.id });
+      serviceLogger.error('Get transactions by card error', { 
+        error: error.message, 
+        userId: req.user?.id,
+        cardId: req.params?.cardId 
+      });
       res.status(500).json({
         success: false,
         message: 'Failed to fetch transactions',
@@ -191,9 +221,19 @@ class TransactionController {
   static async getTransactionSummary(req, res) {
     try {
       const userId = req.user.id;
+      const { cardId } = req.params;
       const filters = req.query;
 
-      const summary = await Transaction.getTransactionSummary(userId, filters);
+      // Validate card belongs to user
+      const card = await ForexCard.findById(cardId);
+      if (!card || card.user_id !== userId) {
+        return res.status(404).json({
+          success: false,
+          message: 'Card not found or does not belong to user'
+        });
+      }
+
+      const summary = await Transaction.getTransactionSummary(cardId, filters);
 
       res.json({
         success: true,
@@ -201,7 +241,11 @@ class TransactionController {
       });
 
     } catch (error) {
-      serviceLogger.error('Get transaction summary error', { error: error.message, userId: req.user?.id });
+      serviceLogger.error('Get transaction summary error', { 
+        error: error.message, 
+        userId: req.user?.id,
+        cardId: req.params?.cardId 
+      });
       res.status(500).json({
         success: false,
         message: 'Failed to fetch transaction summary',

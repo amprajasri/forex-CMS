@@ -14,6 +14,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
+import CardDetails from './pages/CardDetails';
 
 // Components
 import Navbar from './components/Navbar';
@@ -67,6 +68,14 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <Transactions />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/cards/:cardId" 
+            element={
+              <ProtectedRoute>
+                <CardDetails />
               </ProtectedRoute>
             } 
           />

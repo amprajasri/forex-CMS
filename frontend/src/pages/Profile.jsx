@@ -28,7 +28,9 @@ const Profile = () => {
     phone: '',
   });
   const [validated, setValidated] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
 
+  // Update form data when user data changes
   useEffect(() => {
     if (user) {
       setFormData({
@@ -39,9 +41,15 @@ const Profile = () => {
     }
   }, [user]);
 
+  // Check if profile is already loaded before fetching
   useEffect(() => {
-    dispatch(getUserProfile());
-  }, [dispatch]);
+    // Only fetch once when component mounts and we don't have initialization yet
+    if (!hasInitialized) {
+      console.log('Fetching user profile...');
+      dispatch(getUserProfile());
+      setHasInitialized(true);
+    }
+  }, [dispatch, hasInitialized]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

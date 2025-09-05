@@ -43,6 +43,28 @@ const transactionService = {
   updateTransaction: (id, updateData) => api.put(`/transactions/${id}`, updateData),
   
   deleteTransaction: (id) => api.delete(`/transactions/${id}`),
+
+  // Get transactions by card ID
+  getTransactionsByCard: (cardId, filters = {}) => {
+    const params = new URLSearchParams();
+    Object.keys(filters).forEach(key => {
+      if (filters[key] !== null && filters[key] !== undefined) {
+        params.append(key, filters[key]);
+      }
+    });
+    return api.get(`/transactions/card/${cardId}?${params.toString()}`);
+  },
+
+  // Get transaction statistics for a card
+  getCardTransactionStats: (cardId, filters = {}) => {
+    const params = new URLSearchParams();
+    Object.keys(filters).forEach(key => {
+      if (filters[key] !== null && filters[key] !== undefined) {
+        params.append(key, filters[key]);
+      }
+    });
+    return api.get(`/transactions/card/${cardId}/stats?${params.toString()}`);
+  },
   
   getTransactionSummary: (filters = {}) => {
     const params = new URLSearchParams();

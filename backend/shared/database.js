@@ -100,5 +100,8 @@ module.exports = {
   getDatabase,
   closeDatabase,
   query,
-  transaction
+  transaction,
+  get pool() {
+    return getDatabase();
+  }
 };

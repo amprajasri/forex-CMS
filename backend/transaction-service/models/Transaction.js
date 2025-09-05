@@ -3,41 +3,32 @@ const { database } = require('../../shared');
 class Transaction {
   static async create(transactionData) {
     const {
-      userId,
-      cardId,
-      transactionType,
+      accountId, // This will be the card ID
+      type,
       amount,
       currencyId,
       exchangeRate,
       convertedAmount,
+      convertedCurrencyId,
       merchantName,
-      merchantCategory,
-      transactionDate,
-      settlementDate,
-      referenceNumber,
-      bankReference,
       description,
-      location
+      referenceNumber
     } = transactionData;
 
     const query = `
       INSERT INTO transactions (
-        user_id, card_id, transaction_type, amount, currency_id,
-        exchange_rate, converted_amount,
-        merchant_name, merchant_category, transaction_date,
-        settlement_date, reference_number, bank_reference,
-        description, location, status
+        account_id, type, amount, currency_id,
+        exchange_rate, converted_amount, converted_currency_id,
+        merchant_name, description, reference_number, status
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'COMPLETED'
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'COMPLETED'
       ) RETURNING *
     `;
 
     const values = [
-      userId, cardId, transactionType, amount, currencyId,
-      exchangeRate, convertedAmount,
-      merchantName, merchantCategory, transactionDate,
-      settlementDate, referenceNumber, bankReference,
-      description, location
+      accountId, type, amount, currencyId,
+      exchangeRate, convertedAmount, convertedCurrencyId,
+      merchantName, description, referenceNumber
     ];
 
     const result = await database.query(query, values);
@@ -47,11 +38,13 @@ class Transaction {
   static async findById(id) {
     const query = `
       SELECT t.*, 
-             c.code as currency_code, c.symbol as currency_symbol,
-             fc.card_number, fc.bank_name
+             c.code as currency_code, c.symbol as currency_symbol, c.name as currency_name,
+             cc.code as converted_currency_code, cc.symbol as converted_currency_symbol,
+             card.card_number, card.bank_name
       FROM transactions t
       LEFT JOIN currencies c ON t.currency_id = c.id
-      LEFT JOIN forex_cards fc ON t.card_id = fc.id
+      LEFT JOIN currencies cc ON t.converted_currency_id = cc.id
+      LEFT JOIN cards card ON t.account_id = card.id
       WHERE t.id = $1
     `;
 
@@ -59,30 +52,26 @@ class Transaction {
     return result.rows[0] || null;
   }
 
-  static async findByUserId(userId, filters = {}) {
+  static async findByCardId(cardId, filters = {}) {
     let query = `
       SELECT t.*, 
-             c.code as currency_code, c.symbol as currency_symbol,
-             fc.card_number, fc.bank_name
+             c.code as currency_code, c.symbol as currency_symbol, c.name as currency_name,
+             cc.code as converted_currency_code, cc.symbol as converted_currency_symbol,
+             card.card_number, card.bank_name
       FROM transactions t
       LEFT JOIN currencies c ON t.currency_id = c.id
-      LEFT JOIN forex_cards fc ON t.card_id = fc.id
-      WHERE t.user_id = $1
+      LEFT JOIN currencies cc ON t.converted_currency_id = cc.id
+      LEFT JOIN cards card ON t.account_id = card.id
+      WHERE t.account_id = $1
     `;
 
-    const values = [userId];
+    const values = [cardId];
     let paramCount = 2;
 
     // Apply filters
-    if (filters.cardId) {
-      query += ` AND t.card_id = $${paramCount}`;
-      values.push(filters.cardId);
-      paramCount++;
-    }
-
-    if (filters.transactionType) {
-      query += ` AND t.transaction_type = $${paramCount}`;
-      values.push(filters.transactionType);
+    if (filters.type) {
+      query += ` AND t.type = $${paramCount}`;
+      values.push(filters.type);
       paramCount++;
     }
 
@@ -93,13 +82,13 @@ class Transaction {
     }
 
     if (filters.startDate) {
-      query += ` AND t.transaction_date >= $${paramCount}`;
+      query += ` AND t.created_at >= $${paramCount}`;
       values.push(filters.startDate);
       paramCount++;
     }
 
     if (filters.endDate) {
-      query += ` AND t.transaction_date <= $${paramCount}`;
+      query += ` AND t.created_at <= $${paramCount}`;
       values.push(filters.endDate);
       paramCount++;
     }
@@ -115,25 +104,19 @@ class Transaction {
     const limit = filters.limit || 20;
     const offset = (page - 1) * limit;
 
-    query += ` ORDER BY t.transaction_date DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
     values.push(limit, offset);
 
     const result = await database.query(query, values);
 
-    // Get total count
-    let countQuery = `SELECT COUNT(*) FROM transactions WHERE user_id = $1`;
-    const countValues = [userId];
+    // Get total count for pagination
+    let countQuery = `SELECT COUNT(*) FROM transactions WHERE account_id = $1`;
+    const countValues = [cardId];
     let countParamCount = 2;
 
-    if (filters.cardId) {
-      countQuery += ` AND card_id = $${countParamCount}`;
-      countValues.push(filters.cardId);
-      countParamCount++;
-    }
-
-    if (filters.transactionType) {
-      countQuery += ` AND transaction_type = $${countParamCount}`;
-      countValues.push(filters.transactionType);
+    if (filters.type) {
+      countQuery += ` AND type = $${countParamCount}`;
+      countValues.push(filters.type);
       countParamCount++;
     }
 
@@ -144,13 +127,13 @@ class Transaction {
     }
 
     if (filters.startDate) {
-      countQuery += ` AND transaction_date >= $${countParamCount}`;
+      countQuery += ` AND created_at >= $${countParamCount}`;
       countValues.push(filters.startDate);
       countParamCount++;
     }
 
     if (filters.endDate) {
-      countQuery += ` AND transaction_date <= $${countParamCount}`;
+      countQuery += ` AND created_at <= $${countParamCount}`;
       countValues.push(filters.endDate);
       countParamCount++;
     }
@@ -170,7 +153,7 @@ class Transaction {
         page,
         limit,
         total,
-        pages: Math.ceil(total / limit)
+        totalPages: Math.ceil(total / limit)
       }
     };
   }
@@ -182,7 +165,7 @@ class Transaction {
 
     // Build dynamic update query
     Object.keys(updateData).forEach(key => {
-      if (['status', 'settlement_date', 'bank_reference', 'description'].includes(key)) {
+      if (['status', 'description', 'merchant_name'].includes(key)) {
         fields.push(`${key} = $${paramCount}`);
         values.push(updateData[key]);
         paramCount++;
@@ -208,42 +191,42 @@ class Transaction {
   }
 
   static async delete(id) {
-    const query = `DELETE FROM transactions WHERE id = $1 RETURNING id`;
+    const query = `DELETE FROM transactions WHERE id = $1 RETURNING *`;
     const result = await database.query(query, [id]);
     return result.rows[0];
   }
 
-  static async getTransactionSummary(userId, filters = {}) {
+  static async getTransactionSummary(cardId, filters = {}) {
     let query = `
       SELECT 
-        t.transaction_type,
+        t.type,
         c.code as currency_code,
+        c.symbol as currency_symbol,
         COUNT(*) as transaction_count,
         SUM(t.amount) as total_amount,
         AVG(t.amount) as average_amount,
-        MIN(t.amount) as min_amount,
-        MAX(t.amount) as max_amount
+        MAX(t.created_at) as last_transaction_date
       FROM transactions t
-      LEFT JOIN currencies c ON t.currency_id = c.id
-      WHERE t.user_id = $1
+      JOIN currencies c ON t.currency_id = c.id
+      WHERE t.account_id = $1
     `;
 
-    const values = [userId];
+    const values = [cardId];
     let paramCount = 2;
 
     if (filters.startDate) {
-      query += ` AND t.transaction_date >= $${paramCount}`;
+      query += ` AND t.created_at >= $${paramCount}`;
       values.push(filters.startDate);
       paramCount++;
     }
 
     if (filters.endDate) {
-      query += ` AND t.transaction_date <= $${paramCount}`;
+      query += ` AND t.created_at <= $${paramCount}`;
       values.push(filters.endDate);
       paramCount++;
     }
 
-    query += ` GROUP BY t.transaction_type, c.code ORDER BY total_amount DESC`;
+    query += ` GROUP BY t.type, c.code, c.symbol ORDER BY total_amount DESC`;
 
     const result = await database.query(query, values);
     return result.rows;

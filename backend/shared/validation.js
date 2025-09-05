@@ -53,15 +53,15 @@ const transactionSchema = Joi.object({
 
 // Forex card validation schema
 const forexCardSchema = Joi.object({
-  cardNumber: Joi.string().pattern(/^[0-9]{16,20}$/).required().messages({
-    'string.pattern.base': 'Card number must be 16-20 digits'
+  cardNumber: Joi.string().pattern(/^[0-9\s]{16,25}$/).required().messages({
+    'string.pattern.base': 'Card number must be 16-20 digits (spaces allowed)'
   }),
   cardType: Joi.string().max(50).required(),
   bankName: Joi.string().max(100).required(),
-  issueDate: Joi.date().iso().required(),
-  expiryDate: Joi.date().iso().min(Joi.ref('issueDate')).required().messages({
-    'date.min': 'Expiry date must be after issue date'
-  })
+  expiryDate: Joi.date().iso().required(),
+  currency: Joi.string().length(3).optional(), // Optional default currency
+  dailyLimit: Joi.number().positive().optional(),
+  monthlyLimit: Joi.number().positive().optional()
 });
 
 // Exchange rate validation schema
