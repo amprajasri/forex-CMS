@@ -120,14 +120,14 @@ const CardDetails = () => {
     try {
       // Map transaction type correctly
       const transactionTypeMap = {
-        'DEPOSIT': 'CREDIT',
-        'WITHDRAWAL': 'DEBIT',
+        'DEPOSIT': 'DEPOSIT',
+        'WITHDRAWAL': 'WITHDRAWAL', 
         'LOAD': 'LOAD'
       };
 
       const transactionData = {
         cardId: cardId,
-        transactionType: transactionTypeMap[newTransaction.type] || 'CREDIT',
+        transactionType: transactionTypeMap[newTransaction.type] || 'DEPOSIT',
         amount: parseFloat(newTransaction.amount),
         currencyId: newTransaction.currencyId,
         transactionDate: new Date().toISOString(),
@@ -135,6 +135,7 @@ const CardDetails = () => {
         description: newTransaction.description || undefined
       };
 
+      console.log('Sending transaction data:', transactionData);
       await transactionService.createTransaction(transactionData);
       setShowAddTransactionModal(false);
       setNewTransaction({
@@ -146,8 +147,9 @@ const CardDetails = () => {
       });
       fetchCardDetails();
     } catch (err) {
-      setError('Failed to add transaction');
+      setError(`Failed to add transaction: ${err.response?.data?.message || err.message}`);
       console.error('Error adding transaction:', err);
+      console.error('Error response data:', err.response?.data);
     }
   };
 
@@ -323,14 +325,14 @@ const CardDetails = () => {
                     {transactions.map((transaction) => (
                       <tr key={transaction.id}>
                         <td>
-                          {new Date(transaction.transaction_date).toLocaleDateString()}
+                          {transaction.created_at ? new Date(transaction.created_at).toLocaleDateString() : 'N/A'}
                         </td>
                         <td>
                           <Badge bg={
-                            transaction.transaction_type === 'CREDIT' ? 'success' : 
-                            transaction.transaction_type === 'DEBIT' ? 'danger' : 'info'
+                            transaction.type === 'DEPOSIT' || transaction.type === 'LOAD' ? 'success' : 
+                            transaction.type === 'WITHDRAWAL' ? 'danger' : 'info'
                           }>
-                            {transaction.transaction_type}
+                            {transaction.type}
                           </Badge>
                         </td>
                         <td>

@@ -10,7 +10,7 @@ class TransactionController {
       const userId = req.user.id;
       const { 
         cardId, 
-        type, 
+        transactionType, 
         amount, 
         currencyId, 
         merchantName, 
@@ -18,10 +18,10 @@ class TransactionController {
       } = req.body;
 
       // Validate required fields
-      if (!cardId || !type || !amount || !currencyId) {
+      if (!cardId || !transactionType || !amount || !currencyId) {
         return res.status(400).json({
           success: false,
-          message: 'Missing required fields: cardId, type, amount, currencyId'
+          message: 'Missing required fields: cardId, transactionType, amount, currencyId'
         });
       }
 
@@ -37,7 +37,7 @@ class TransactionController {
       // Create transaction
       const transactionData = {
         accountId: cardId, // account_id in the transactions table points to card
-        type,
+        type: transactionType,
         amount: parseFloat(amount),
         currencyId,
         merchantName,
@@ -47,14 +47,16 @@ class TransactionController {
 
       const transaction = await Transaction.create(transactionData);
 
-      // Update card balance
-      await ForexCard.updateBalance(cardId, currencyId, parseFloat(amount), type);
+      // Update card balance using the existing card instance
+      // Determine operation based on transaction type
+      const operation = ['DEPOSIT', 'LOAD'].includes(transactionType) ? 'ADD' : 'SUBTRACT';
+      await card.updateBalance(currencyId, parseFloat(amount), operation);
 
       serviceLogger.info('Transaction created successfully', { 
         transactionId: transaction.id, 
         userId,
         cardId,
-        type,
+        transactionType,
         amount
       });
 

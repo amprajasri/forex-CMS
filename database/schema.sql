@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 -- ===================== TRANSACTIONS =====================
 CREATE TABLE IF NOT EXISTS transactions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    account_id UUID NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
     type VARCHAR(20) NOT NULL CHECK (type IN ('DEPOSIT','WITHDRAWAL','TRANSFER','EXCHANGE','LOAD','FEE')),
     amount NUMERIC(15,2) NOT NULL CHECK (amount > 0),
     currency_id UUID NOT NULL REFERENCES currencies(id),

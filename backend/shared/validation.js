@@ -35,7 +35,7 @@ const userLoginSchema = Joi.object({
 // Transaction validation schemas
 const transactionSchema = Joi.object({
   cardId: Joi.string().uuid().required(),
-  transactionType: Joi.string().valid('DEBIT', 'CREDIT', 'LOAD', 'WITHDRAWAL').required(),
+  transactionType: Joi.string().valid('DEPOSIT', 'WITHDRAWAL', 'TRANSFER', 'EXCHANGE', 'LOAD', 'FEE').required(),
   amount: Joi.number().positive().precision(2).required(),
   currencyId: Joi.string().uuid().required(),
   exchangeRate: Joi.number().positive().precision(6).optional(),
