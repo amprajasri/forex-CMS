@@ -9,6 +9,11 @@ import { getUserProfile } from './store/slices/authSlice';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 // Pages
+import Home from './pages/Home';
+import AboutUs from './pages/AboutUs';
+import Services from './pages/Services';
+import Features from './pages/Features';
+import ContactUs from './pages/ContactUs';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
@@ -18,8 +23,11 @@ import CardDetails from './pages/CardDetails';
 
 // Components
 import Navbar from './components/Navbar';
+import PublicNavbar from './components/PublicNavbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/LoadingSpinner';
+import Footer from './components/Footer';
+
 
 import './App.css';
 
@@ -41,69 +49,81 @@ function AppContent() {
   return (
     <Router>
       <div className="App">
-        {isAuthenticated && <Navbar />}
-        
+        {/* Conditional Navbar rendering */}
+        {isAuthenticated ? <Navbar /> : <PublicNavbar />}
+
         <Routes>
           {/* Public routes */}
-          <Route 
-            path="/login" 
-            element={!isAuthenticated ? <Login /> : <Navigate to="/dashboard" />} 
+          <Route
+            path="/"
+            element={!isAuthenticated ? <Home /> : <Navigate to="/dashboard" />}
           />
-          <Route 
-            path="/register" 
-            element={!isAuthenticated ? <Register /> : <Navigate to="/dashboard" />} 
+          <Route
+            path="/about-us"
+            element={!isAuthenticated ? <AboutUs /> : <Navigate to="/dashboard" />}
           />
-          
+          <Route
+            path="/services"
+            element={!isAuthenticated ? <Services /> : <Navigate to="/dashboard" />}
+          />
+          <Route
+            path="/features"
+            element={!isAuthenticated ? <Features /> : <Navigate to="/dashboard" />}
+          />
+          <Route
+            path="/contact-us"
+            element={!isAuthenticated ? <ContactUs /> : <Navigate to="/dashboard" />}
+          />
+          {/* Auth routes */}
+          <Route
+            path="/login"
+            element={!isAuthenticated ? <Login /> : <Navigate to="/dashboard" />}
+          />
+          <Route
+            path="/register"
+            element={!isAuthenticated ? <Register /> : <Navigate to="/dashboard" />}
+          />
+
           {/* Protected routes */}
-          <Route 
-            path="/dashboard" 
+          <Route
+            path="/dashboard"
             element={
               <ProtectedRoute>
                 <Dashboard />
               </ProtectedRoute>
-            } 
+            }
           />
-          <Route 
-            path="/transactions" 
+          <Route
+            path="/transactions"
             element={
               <ProtectedRoute>
                 <Transactions />
               </ProtectedRoute>
-            } 
+            }
           />
-          <Route 
-            path="/cards/:cardId" 
+          <Route
+            path="/cards/:cardId"
             element={
               <ProtectedRoute>
                 <CardDetails />
               </ProtectedRoute>
-            } 
+            }
           />
-          <Route 
-            path="/profile" 
+          <Route
+            path="/profile"
             element={
               <ProtectedRoute>
                 <Profile />
               </ProtectedRoute>
-            } 
+            }
           />
-          
-          {/* Default route */}
-          <Route 
-            path="/" 
-            element={
-              isAuthenticated ? 
-                <Navigate to="/dashboard" /> : 
-                <Navigate to="/login" />
-            } 
-          />
-          
+
           {/* Catch all route */}
-          <Route 
-            path="*" 
+          <Route
+            path="*"
             element={
-              <Navigate to={isAuthenticated ? "/dashboard" : "/login"} />
-            } 
+              <Navigate to={isAuthenticated ? "/dashboard" : "/"} />
+            }
           />
         </Routes>
       </div>

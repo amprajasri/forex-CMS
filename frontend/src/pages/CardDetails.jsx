@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  Container, 
-  Row, 
-  Col, 
-  Card, 
-  Button, 
+import {
+  Container,
+  Row,
+  Col,
+  Card,
+  Button,
   Table,
   Tab,
   Tabs,
@@ -15,10 +15,10 @@ import {
   Badge
 } from 'react-bootstrap';
 import { useParams, useNavigate } from 'react-router-dom';
-import { 
-  FaCreditCard, 
-  FaPlus, 
-  FaArrowLeft, 
+import {
+  FaCreditCard,
+  FaPlus,
+  FaArrowLeft,
   FaMoneyBillWave,
   FaHistory,
   FaInfoCircle
@@ -29,28 +29,42 @@ import transactionService from '../services/transactionService';
 const CardDetails = () => {
   const { cardId } = useParams();
   const navigate = useNavigate();
-  
+
   const [card, setCard] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [balances, setBalances] = useState([]);
   const [availableCurrencies, setAvailableCurrencies] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   const [showAddCurrencyModal, setShowAddCurrencyModal] = useState(false);
   const [showAddTransactionModal, setShowAddTransactionModal] = useState(false);
-  
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [transactionError, setTransactionError] = useState(null);
+
   const [newCurrency, setNewCurrency] = useState({
-    currencyCode: 'USD',
-    initialBalance: 0
+    baseCurrency: 'INR',
+    amountInINR: '',
+    targetCurrency: 'USD',
+    convertedAmount: 0
   });
-  
+  const [exchangeRate, setExchangeRate] = useState(null);
+  const [isLoadingRate, setIsLoadingRate] = useState(false);
+
   const [newTransaction, setNewTransaction] = useState({
     type: 'DEPOSIT',
     amount: '',
     currencyId: '',
     merchantName: '',
     description: ''
+  });
+
+  const [topUpData, setTopUpData] = useState({
+    currencyId: '',
+    currencyCode: '',
+    amountInINR: '',
+    convertedAmount: 0,
+    isLoading: false
   });
 
   // Fetch currencies from exchange rate service
@@ -72,10 +86,139 @@ const CardDetails = () => {
     }
   };
 
+  // Fetch exchange rate and convert INR to target currency
+  const fetchExchangeRate = async (fromCurrency, toCurrency) => {
+    if (!fromCurrency || !toCurrency || fromCurrency === toCurrency) {
+      setExchangeRate(1);
+      return 1;
+    }
+
+    try {
+      setIsLoadingRate(true);
+      const response = await fetch(`http://localhost:3003/api/exchange-rates/convert`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+        body: JSON.stringify({
+          amount: 1,
+          fromCurrency: fromCurrency,
+          toCurrency: toCurrency
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Exchange rate API response:', data);
+        const rate = data.data.conversion.rate || 1;
+        console.log('Extracted rate:', rate);
+        setExchangeRate(rate);
+        return rate;
+      } else {
+        console.error('Failed to fetch exchange rate, status:', response.status);
+        const errorText = await response.text();
+        console.error('Error response:', errorText);
+        setExchangeRate(1);
+        return 1;
+      }
+    } catch (error) {
+      console.error('Error fetching exchange rate:', error);
+      setExchangeRate(1);
+      return 1;
+    } finally {
+      setIsLoadingRate(false);
+    }
+  };
+
+  // Convert INR amount to target currency
+  const convertCurrency = async (amountInINR, targetCurrency) => {
+    if (!amountInINR || !targetCurrency) {
+      setNewCurrency(prev => ({ ...prev, convertedAmount: 0 }));
+      return;
+    }
+
+    const rate = await fetchExchangeRate('INR', targetCurrency);
+    const convertedAmount = parseFloat(amountInINR) * rate;
+
+    setNewCurrency(prev => ({
+      ...prev,
+      convertedAmount: convertedAmount.toFixed(2)
+    }));
+  };
+
+  // Convert INR amount for top-up
+  const convertTopUpCurrency = async (amountInINR, targetCurrency) => {
+    if (!amountInINR || !targetCurrency) {
+      setTopUpData(prev => ({ ...prev, convertedAmount: 0 }));
+      return;
+    }
+
+    const rate = await fetchExchangeRate('INR', targetCurrency);
+    const convertedAmount = parseFloat(amountInINR) * rate;
+
+    setTopUpData(prev => ({
+      ...prev,
+      convertedAmount: convertedAmount.toFixed(2)
+    }));
+  };
+
+  // Handle opening top-up modal
+  const handleTopUpClick = (balance) => {
+    setTopUpData({
+      currencyId: balance.currency_id,
+      currencyCode: balance.currency_code,
+      amountInINR: '',
+      convertedAmount: 0,
+      isLoading: false
+    });
+    setShowTopUpModal(true);
+  };
+
+  // Handle top-up submission
+  const handleTopUpSubmit = async () => {
+    try {
+      setTopUpData(prev => ({ ...prev, isLoading: true }));
+
+      const response = await fetch(`http://localhost:3002/api/balances/card/${cardId}/currency/${topUpData.currencyId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+        body: JSON.stringify({
+          amount: parseFloat(topUpData.convertedAmount),
+          operation: 'ADD'
+        })
+      });
+
+      if (response.ok) {
+        setShowTopUpModal(false);
+        setTopUpData({
+          currencyId: '',
+          currencyCode: '',
+          amountInINR: '',
+          convertedAmount: 0,
+          isLoading: false
+        });
+        // Refresh card details to show updated balance
+        fetchCardDetails();
+      } else {
+        const errorData = await response.json();
+        setTransactionError(errorData.message || 'Failed to top up balance');
+      }
+    } catch (error) {
+      console.error('Error topping up balance:', error);
+      setTransactionError('Failed to top up balance');
+    } finally {
+      setTopUpData(prev => ({ ...prev, isLoading: false }));
+    }
+  };
+
   const fetchCardDetails = useCallback(async () => {
     try {
       setIsLoading(true);
-      
+
       const [cardResponse, balancesResponse, transactionsResponse] = await Promise.all([
         cardService.getCard(cardId),
         cardService.getCardBalances(cardId),
@@ -85,7 +228,7 @@ const CardDetails = () => {
       setCard(cardResponse.data.data.card);
       setBalances(balancesResponse.data.data.balances);
       setTransactions(transactionsResponse.data.data.transactions);
-      
+
     } catch (err) {
       setError('Failed to load card details');
       console.error('Error fetching card details:', err);
@@ -102,12 +245,21 @@ const CardDetails = () => {
   const handleAddCurrency = async (e) => {
     e.preventDefault();
     try {
-      await cardService.addCurrencyToCard(cardId, newCurrency);
+      // Prepare data for the API call
+      const currencyData = {
+        currencyCode: newCurrency.targetCurrency,
+        initialBalance: parseFloat(newCurrency.convertedAmount) || 0
+      };
+
+      await cardService.addCurrencyToCard(cardId, currencyData);
       setShowAddCurrencyModal(false);
       setNewCurrency({
-        currencyCode: 'USD',
-        initialBalance: 0
+        baseCurrency: 'INR',
+        amountInINR: '',
+        targetCurrency: 'USD',
+        convertedAmount: 0
       });
+      setExchangeRate(null);
       fetchCardDetails();
     } catch (err) {
       setError(`Failed to add currency: ${err.response?.data?.message || err.message}`);
@@ -121,15 +273,54 @@ const CardDetails = () => {
       // Map transaction type correctly
       const transactionTypeMap = {
         'DEPOSIT': 'DEPOSIT',
-        'WITHDRAWAL': 'WITHDRAWAL', 
+        'WITHDRAWAL': 'WITHDRAWAL',
         'LOAD': 'LOAD'
       };
 
+      const transactionType = transactionTypeMap[newTransaction.type] || 'DEPOSIT';
+      const amount = parseFloat(newTransaction.amount);
+      const currencyId = newTransaction.currencyId;
+
+      // Check for insufficient balance on withdrawal transactions
+      if (transactionType === 'WITHDRAWAL') {
+        const selectedBalance = balances.find(balance => balance.currency_id === currencyId);
+        if (!selectedBalance) {
+          setError('Selected currency not found in card balances');
+          return;
+        }
+
+        const availableBalance = parseFloat(selectedBalance.available_balance || 0);
+        if (amount > availableBalance) {
+          // Create insufficient balance alert
+          const insufficientBalanceAlert = {
+            title: 'Insufficient Balance',
+            message: `Transaction declined. Requested: ${selectedBalance.currency_symbol}${amount.toFixed(2)} ${selectedBalance.currency_code}, Available: ${selectedBalance.currency_symbol}${availableBalance.toFixed(2)} ${selectedBalance.currency_code}`,
+            type: 'insufficient_balance',
+            priority: 'high',
+            data: {
+              cardId: cardId,
+              requestedAmount: amount,
+              availableBalance: availableBalance,
+              currency: selectedBalance.currency_code,
+              currencySymbol: selectedBalance.currency_symbol
+            }
+          };
+
+          // Display error to user in the modal
+          setTransactionError(`Insufficient balance! Available: ${selectedBalance.currency_symbol}${availableBalance.toFixed(2)} ${selectedBalance.currency_code}, Requested: ${selectedBalance.currency_symbol}${amount.toFixed(2)} ${selectedBalance.currency_code}`);
+
+          // TODO: Send alert to alert service when WebSocket integration is implemented
+          console.log('Insufficient balance alert would be sent:', insufficientBalanceAlert);
+
+          return;
+        }
+      }
+
       const transactionData = {
         cardId: cardId,
-        transactionType: transactionTypeMap[newTransaction.type] || 'DEPOSIT',
-        amount: parseFloat(newTransaction.amount),
-        currencyId: newTransaction.currencyId,
+        transactionType: transactionType,
+        amount: amount,
+        currencyId: currencyId,
         transactionDate: new Date().toISOString(),
         merchantName: newTransaction.merchantName || undefined,
         description: newTransaction.description || undefined
@@ -138,6 +329,7 @@ const CardDetails = () => {
       console.log('Sending transaction data:', transactionData);
       await transactionService.createTransaction(transactionData);
       setShowAddTransactionModal(false);
+      setTransactionError(null);
       setNewTransaction({
         type: 'DEPOSIT',
         amount: '',
@@ -147,7 +339,7 @@ const CardDetails = () => {
       });
       fetchCardDetails();
     } catch (err) {
-      setError(`Failed to add transaction: ${err.response?.data?.message || err.message}`);
+      setTransactionError(`Failed to add transaction: ${err.response?.data?.message || err.message}`);
       console.error('Error adding transaction:', err);
       console.error('Error response data:', err.response?.data);
     }
@@ -166,10 +358,6 @@ const CardDetails = () => {
     return (
       <Container className="py-5">
         <Alert variant="danger">{error}</Alert>
-        <Button variant="primary" onClick={() => navigate('/dashboard')}>
-          <FaArrowLeft className="me-2" />
-          Back to Dashboard
-        </Button>
       </Container>
     );
   }
@@ -179,14 +367,6 @@ const CardDetails = () => {
       {/* Header */}
       <Row className="mb-4">
         <Col>
-          <Button 
-            variant="outline-primary" 
-            onClick={() => navigate('/dashboard')}
-            className="mb-3"
-          >
-            <FaArrowLeft className="me-2" />
-            Back to Dashboard
-          </Button>
           <h2>
             <FaCreditCard className="me-2" />
             Card Details
@@ -215,7 +395,7 @@ const CardDetails = () => {
                   <p><strong>Card Type:</strong> Forex Card</p>
                 </Col>
                 <Col md={6}>
-                  <p><strong>Status:</strong> 
+                  <p><strong>Status:</strong>
                     <Badge bg={card?.is_blocked ? 'danger' : 'success'} className="ms-2">
                       {card?.is_blocked ? 'Blocked' : 'Active'}
                     </Badge>
@@ -241,9 +421,9 @@ const CardDetails = () => {
           <Card className="shadow-sm">
             <Card.Header className="d-flex justify-content-between align-items-center">
               <h5 className="mb-0">Currency Balances</h5>
-              <Button 
-                variant="success" 
-                size="sm" 
+              <Button
+                variant="success"
+                size="sm"
                 onClick={() => setShowAddCurrencyModal(true)}
               >
                 <FaPlus className="me-2" />
@@ -259,6 +439,7 @@ const CardDetails = () => {
                       <th>Available Balance</th>
                       <th>Blocked Balance</th>
                       <th>Total Balance</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -275,6 +456,16 @@ const CardDetails = () => {
                           <strong>
                             {balance.currency_symbol} {(parseFloat(balance.available_balance || 0) + parseFloat(balance.blocked_balance || 0)).toFixed(2)}
                           </strong>
+                        </td>
+                        <td>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => handleTopUpClick(balance)}
+                          >
+                            <FaPlus className="me-1" />
+                            Top Up
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -299,10 +490,13 @@ const CardDetails = () => {
           <Card className="shadow-sm">
             <Card.Header className="d-flex justify-content-between align-items-center">
               <h5 className="mb-0">Recent Transactions</h5>
-              <Button 
-                variant="primary" 
-                size="sm" 
-                onClick={() => setShowAddTransactionModal(true)}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setShowAddTransactionModal(true);
+                  setTransactionError(null);
+                }}
               >
                 <FaPlus className="me-2" />
                 Add Transaction
@@ -329,8 +523,8 @@ const CardDetails = () => {
                         </td>
                         <td>
                           <Badge bg={
-                            transaction.type === 'DEPOSIT' || transaction.type === 'LOAD' ? 'success' : 
-                            transaction.type === 'WITHDRAWAL' ? 'danger' : 'info'
+                            transaction.type === 'DEPOSIT' || transaction.type === 'LOAD' ? 'success' :
+                              transaction.type === 'WITHDRAWAL' ? 'danger' : 'info'
                           }>
                             {transaction.type}
                           </Badge>
@@ -358,8 +552,8 @@ const CardDetails = () => {
       </Tabs>
 
       {/* Add Currency Modal */}
-      <Modal 
-        show={showAddCurrencyModal} 
+      <Modal
+        show={showAddCurrencyModal}
         onHide={() => setShowAddCurrencyModal(false)}
         backdrop="static"
         keyboard={false}
@@ -375,40 +569,94 @@ const CardDetails = () => {
                 All available currencies have been added to this card.
               </Alert>
             ) : (
-              <Row>
-                <Col md={8}>
-                  <Form.Group className="mb-3">
-                    <Form.Label>Currency</Form.Label>
-                    <Form.Select
-                      value={newCurrency.currencyCode}
-                      onChange={(e) => setNewCurrency({...newCurrency, currencyCode: e.target.value})}
-                      required
-                    >
-                      <option value="">Select Currency</option>
-                      {availableCurrencies
-                        .filter(currency => !balances.some(balance => balance.currency_code === currency.code))
-                        .map((currency) => (
-                          <option key={currency.id} value={currency.code}>
-                            {currency.code} - {currency.name} ({currency.symbol})
-                          </option>
-                        ))}
-                    </Form.Select>
-                  </Form.Group>
-                </Col>
-                <Col md={4}>
-                  <Form.Group className="mb-3">
-                    <Form.Label>Initial Balance</Form.Label>
-                    <Form.Control
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      value={newCurrency.initialBalance}
-                      onChange={(e) => setNewCurrency({...newCurrency, initialBalance: parseFloat(e.target.value) || 0})}
-                    />
-                  </Form.Group>
-                </Col>
-              </Row>
+              <>
+                <Row>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Base Currency</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value="INR"
+                        disabled
+                        className="bg-light"
+                      />
+                      <Form.Text className="text-muted">
+                        Base currency is fixed to INR
+                      </Form.Text>
+                    </Form.Group>
+                  </Col>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Amount in INR</Form.Label>
+                      <Form.Control
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={newCurrency.amountInINR}
+                        onChange={(e) => {
+                          const amount = e.target.value;
+                          setNewCurrency({ ...newCurrency, amountInINR: amount });
+                          if (amount && newCurrency.targetCurrency) {
+                            convertCurrency(amount, newCurrency.targetCurrency);
+                          }
+                        }}
+                        required
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+                <Row>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Target Currency</Form.Label>
+                      <Form.Select
+                        value={newCurrency.targetCurrency}
+                        onChange={(e) => {
+                          const targetCurrency = e.target.value;
+                          setNewCurrency({ ...newCurrency, targetCurrency });
+                          if (newCurrency.amountInINR && targetCurrency) {
+                            convertCurrency(newCurrency.amountInINR, targetCurrency);
+                          }
+                        }}
+                        required
+                      >
+                        <option value="">Select Target Currency</option>
+                        {availableCurrencies
+                          .filter(currency => !balances.some(balance => balance.currency_code === currency.code))
+                          .map((currency) => (
+                            <option key={currency.id} value={currency.code}>
+                              {currency.code} - {currency.name} ({currency.symbol})
+                            </option>
+                          ))}
+                      </Form.Select>
+                    </Form.Group>
+                  </Col>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Converted Amount</Form.Label>
+                      <div className="input-group">
+                        <Form.Control
+                          type="text"
+                          value={newCurrency.convertedAmount}
+                          disabled
+                          className="bg-light"
+                        />
+                        {isLoadingRate && (
+                          <div className="input-group-text">
+                            <Spinner animation="border" size="sm" />
+                          </div>
+                        )}
+                      </div>
+                      <Form.Text className="text-muted">
+                        {exchangeRate && (
+                          <>Exchange Rate: 1 INR = {exchangeRate} {newCurrency.targetCurrency}</>
+                        )}
+                      </Form.Text>
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </>
             )}
           </Modal.Body>
           <Modal.Footer>
@@ -424,10 +672,137 @@ const CardDetails = () => {
         </Form>
       </Modal>
 
+      {/* Top Up Currency Modal */}
+      <Modal
+        show={showTopUpModal}
+        onHide={() => setShowTopUpModal(false)}
+        backdrop="static"
+        keyboard={false}
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Top Up {topUpData.currencyCode}</Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={(e) => { e.preventDefault(); handleTopUpSubmit(); }}>
+          <Modal.Body>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Base Currency</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value="INR"
+                    disabled
+                    className="bg-light"
+                  />
+                  <Form.Text className="text-muted">
+                    Base currency is fixed to INR
+                  </Form.Text>
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Amount in INR</Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={topUpData.amountInINR}
+                    onChange={(e) => {
+                      const amount = e.target.value;
+                      setTopUpData({ ...topUpData, amountInINR: amount });
+                      if (amount && topUpData.currencyCode) {
+                        convertTopUpCurrency(amount, topUpData.currencyCode);
+                      }
+                    }}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Target Currency</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={topUpData.currencyCode}
+                    disabled
+                    className="bg-light"
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Converted Amount</Form.Label>
+                  <div className="input-group">
+                    <Form.Control
+                      type="text"
+                      value={topUpData.convertedAmount}
+                      disabled
+                      className="bg-light"
+                    />
+                    <span className="input-group-text">{topUpData.currencyCode}</span>
+                  </div>
+                  {isLoadingRate && (
+                    <div className="d-flex align-items-center mt-2">
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      <small className="text-muted">Fetching exchange rate...</small>
+                    </div>
+                  )}
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Form.Text className="text-muted">
+              {exchangeRate && (
+                <>Exchange Rate: 1 INR = {exchangeRate} {topUpData.currencyCode}</>
+              )}
+            </Form.Text>
+
+            {transactionError && (
+              <Alert variant="danger" className="mt-3">
+                {transactionError}
+              </Alert>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="secondary"
+              onClick={() => setShowTopUpModal(false)}
+              disabled={topUpData.isLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={!topUpData.amountInINR || !topUpData.convertedAmount || topUpData.isLoading}
+            >
+              {topUpData.isLoading ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <FaPlus className="me-2" />
+                  Top Up Balance
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
       {/* Add Transaction Modal */}
-      <Modal 
-        show={showAddTransactionModal} 
-        onHide={() => setShowAddTransactionModal(false)}
+      <Modal
+        show={showAddTransactionModal}
+        onHide={() => {
+          setShowAddTransactionModal(false);
+          setTransactionError(null); // Clear error when modal closes
+        }}
         backdrop="static"
         keyboard={false}
       >
@@ -436,13 +811,18 @@ const CardDetails = () => {
         </Modal.Header>
         <Form onSubmit={handleAddTransaction}>
           <Modal.Body>
+            {transactionError && (
+              <Alert variant="danger" className="mb-3">
+                {transactionError}
+              </Alert>
+            )}
             <Row>
               <Col md={6}>
                 <Form.Group className="mb-3">
                   <Form.Label>Transaction Type</Form.Label>
                   <Form.Select
                     value={newTransaction.type}
-                    onChange={(e) => setNewTransaction({...newTransaction, type: e.target.value})}
+                    onChange={(e) => setNewTransaction({ ...newTransaction, type: e.target.value })}
                     required
                   >
                     <option value="DEPOSIT">Deposit</option>
@@ -459,7 +839,7 @@ const CardDetails = () => {
                     step="0.01"
                     placeholder="0.00"
                     value={newTransaction.amount}
-                    onChange={(e) => setNewTransaction({...newTransaction, amount: e.target.value})}
+                    onChange={(e) => setNewTransaction({ ...newTransaction, amount: e.target.value })}
                     required
                   />
                 </Form.Group>
@@ -471,7 +851,7 @@ const CardDetails = () => {
                   <Form.Label>Currency</Form.Label>
                   <Form.Select
                     value={newTransaction.currencyId}
-                    onChange={(e) => setNewTransaction({...newTransaction, currencyId: e.target.value})}
+                    onChange={(e) => setNewTransaction({ ...newTransaction, currencyId: e.target.value })}
                     required
                   >
                     <option value="">Select Currency</option>
@@ -490,7 +870,7 @@ const CardDetails = () => {
                     type="text"
                     placeholder="e.g. Amazon, Starbucks"
                     value={newTransaction.merchantName}
-                    onChange={(e) => setNewTransaction({...newTransaction, merchantName: e.target.value})}
+                    onChange={(e) => setNewTransaction({ ...newTransaction, merchantName: e.target.value })}
                   />
                 </Form.Group>
               </Col>
@@ -502,7 +882,7 @@ const CardDetails = () => {
                 rows={3}
                 placeholder="Transaction description..."
                 value={newTransaction.description}
-                onChange={(e) => setNewTransaction({...newTransaction, description: e.target.value})}
+                onChange={(e) => setNewTransaction({ ...newTransaction, description: e.target.value })}
               />
             </Form.Group>
           </Modal.Body>

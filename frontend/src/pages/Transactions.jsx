@@ -14,7 +14,7 @@ import {
 } from 'react-bootstrap';
 import { useSelector, useDispatch } from 'react-redux';
 import { 
-  fetchTransactions, 
+  fetchUserTransactions, 
   setFilters, 
   clearFilters,
   createTransaction 
@@ -31,7 +31,7 @@ import {
 const Transactions = () => {
   const dispatch = useDispatch();
   const { 
-    transactions, 
+    transactions = [], 
     pagination, 
     filters, 
     isLoading, 
@@ -52,7 +52,7 @@ const Transactions = () => {
   });
 
   useEffect(() => {
-    dispatch(fetchTransactions(filters));
+    dispatch(fetchUserTransactions(filters));
   }, [dispatch, filters]);
 
   const handleFilterChange = (filterName, value) => {
@@ -80,7 +80,7 @@ const Transactions = () => {
           description: '',
           transactionDate: new Date().toISOString().split('T')[0]
         });
-        dispatch(fetchTransactions(filters));
+        dispatch(fetchUserTransactions(filters));
       }
     });
   };
@@ -137,13 +137,6 @@ const Transactions = () => {
               >
                 <FaDownload className="me-1" />
                 Export
-              </Button>
-              <Button 
-                variant="primary"
-                onClick={() => setShowAddModal(true)}
-              >
-                <FaPlus className="me-1" />
-                Add Transaction
               </Button>
             </div>
           </div>
@@ -243,25 +236,35 @@ const Transactions = () => {
                     <span className="visually-hidden">Loading...</span>
                   </Spinner>
                 </div>
-              ) : transactions.length > 0 ? (
+              ) : transactions && transactions.length > 0 ? (
                 <>
                   <Table responsive hover className="mb-0">
                     <thead className="bg-light">
                       <tr>
                         <th>Date</th>
+                        <th>Card</th>
                         <th>Merchant</th>
                         <th>Type</th>
                         <th>Amount</th>
                         <th>Currency</th>
                         <th>Status</th>
-                        <th>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {transactions.map((transaction) => (
                         <tr key={transaction.id}>
                           <td>
-                            {new Date(transaction.transaction_date).toLocaleDateString()}
+                            {new Date(transaction.created_at).toLocaleDateString()}
+                          </td>
+                          <td>
+                            <div>
+                              <div className="fw-semibold">
+                                {transaction.bank_name || 'N/A'}
+                              </div>
+                              <small className="text-muted">
+                                ****{transaction.card_number?.slice(-4) || '****'}
+                              </small>
+                            </div>
                           </td>
                           <td>
                             <div>
@@ -276,8 +279,8 @@ const Transactions = () => {
                             </div>
                           </td>
                           <td>
-                            <Badge bg={getTransactionTypeVariant(transaction.transaction_type)}>
-                              {transaction.transaction_type}
+                            <Badge bg={getTransactionTypeVariant(transaction.type)}>
+                              {transaction.type}
                             </Badge>
                           </td>
                           <td className="fw-semibold">
@@ -290,15 +293,6 @@ const Transactions = () => {
                             <Badge bg={getStatusVariant(transaction.status)}>
                               {transaction.status}
                             </Badge>
-                          </td>
-                          <td>
-                            <Button 
-                              variant="outline-primary" 
-                              size="sm"
-                              title="View Details"
-                            >
-                              <FaEye />
-                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -342,14 +336,7 @@ const Transactions = () => {
                 <div className="text-center py-5">
                   <FaCreditCard size={64} className="text-muted mb-3" />
                   <h5 className="text-muted">No transactions found</h5>
-                  <p className="text-muted">Start by adding your first transaction</p>
-                  <Button 
-                    variant="primary"
-                    onClick={() => setShowAddModal(true)}
-                  >
-                    <FaPlus className="me-1" />
-                    Add Transaction
-                  </Button>
+                  <p className="text-muted">No transaction history available</p>
                 </div>
               )}
             </Card.Body>

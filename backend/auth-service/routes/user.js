@@ -12,7 +12,7 @@ router.get('/profile', UserController.getProfile);
 
 // PUT /api/users/profile - Update current user profile
 router.put('/profile',
-  validation.validateRequest(validation.userRegistrationSchema),
+  validation.validateRequest(validation.userProfileUpdateSchema),
   UserController.updateProfile
 );
 

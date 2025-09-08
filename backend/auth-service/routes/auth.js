@@ -1,8 +1,11 @@
 const express = require('express');
-const { validation } = require('../../shared');
+const { validation, middleware } = require('../../shared');
 const AuthController = require('../controllers/AuthController');
 
 const router = express.Router();
+
+// Create smart rate limiter instance
+const failedLoginLimiter = middleware.createFailedLoginLimiter();
 
 // POST /api/auth/register
 router.post('/register', 
@@ -12,6 +15,7 @@ router.post('/register',
 
 // POST /api/auth/login
 router.post('/login',
+  failedLoginLimiter, // Check for too many failed attempts
   validation.validateRequest(validation.userLoginSchema),
   AuthController.login
 );
@@ -26,7 +30,7 @@ router.post('/verify-token', AuthController.verifyToken);
 const { auth } = require('../../shared');
 router.post('/change-password',
   auth.authenticateToken,
-  validation.validateRequest(validation.userLoginSchema), // reuse for password validation
+  validation.validateRequest(validation.changePasswordSchema),
   AuthController.changePassword
 );
 

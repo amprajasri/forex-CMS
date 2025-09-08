@@ -2,6 +2,9 @@ const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const cors = require('cors');
 
+// In-memory store for failed login attempts
+const failedLoginAttempts = new Map();
+
 // Rate limiting configuration
 const createRateLimiter = (windowMs = 15 * 60 * 1000, max = 100) => {
   return rateLimit({
@@ -16,8 +19,61 @@ const createRateLimiter = (windowMs = 15 * 60 * 1000, max = 100) => {
   });
 };
 
-// Strict rate limiter for auth endpoints
-const authRateLimiter = createRateLimiter(15 * 60 * 1000, 5); // 5 attempts per 15 minutes
+// Smart rate limiter that only counts failed login attempts
+const createFailedLoginLimiter = () => {
+  return (req, res, next) => {
+    const ip = req.ip || req.connection.remoteAddress;
+    const now = Date.now();
+    const windowMs = 15 * 60 * 1000; // 15 minutes
+    const maxAttempts = 5;
+
+    // Clean up old entries
+    if (failedLoginAttempts.has(ip)) {
+      const attempts = failedLoginAttempts.get(ip).filter(
+        timestamp => now - timestamp < windowMs
+      );
+      failedLoginAttempts.set(ip, attempts);
+    }
+
+    // Check if IP is blocked
+    const currentAttempts = failedLoginAttempts.get(ip) || [];
+    if (currentAttempts.length >= maxAttempts) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many failed login attempts. Please try again later.',
+        retryAfter: Math.ceil((currentAttempts[0] + windowMs - now) / 1000)
+      });
+    }
+
+    next();
+  };
+};
+
+// Middleware to record failed login attempts
+const recordFailedLogin = (req, res, next) => {
+  const ip = req.ip || req.connection.remoteAddress;
+  const now = Date.now();
+  
+  if (!failedLoginAttempts.has(ip)) {
+    failedLoginAttempts.set(ip, []);
+  }
+  
+  const attempts = failedLoginAttempts.get(ip);
+  attempts.push(now);
+  failedLoginAttempts.set(ip, attempts);
+  
+  next();
+};
+
+// Middleware to clear failed attempts on successful login
+const clearFailedAttempts = (req, res, next) => {
+  const ip = req.ip || req.connection.remoteAddress;
+  failedLoginAttempts.delete(ip);
+  next();
+};
+
+// Original auth rate limiter (kept for backward compatibility)
+const authRateLimiter = createRateLimiter(15 * 60 * 1000, 50); // Increased for successful logins
 
 // Standard rate limiter for API endpoints
 const apiRateLimiter = createRateLimiter(15 * 60 * 1000, 100); // 100 requests per 15 minutes
@@ -129,6 +185,9 @@ const healthCheck = (req, res) => {
 module.exports = {
   createRateLimiter,
   authRateLimiter,
+  createFailedLoginLimiter,
+  recordFailedLogin,
+  clearFailedAttempts,
   apiRateLimiter,
   corsOptions,
   helmetConfig,

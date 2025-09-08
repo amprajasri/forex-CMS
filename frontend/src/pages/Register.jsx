@@ -69,8 +69,18 @@ const Register = () => {
           <Card className="shadow">
             <Card.Body className="p-5">
               <div className="text-center mb-4">
-                <FaCreditCard size={48} className="text-primary mb-3" />
-                <h2 className="fw-bold">Forex CMS</h2>
+                <div
+                  className="mx-auto d-flex align-items-center justify-content-center mb-3"
+                  style={{
+                    width: '80px',
+                    height: '80px',
+                    backgroundColor: '#4ecdc4',
+                    borderRadius: '50%'
+                  }}
+                >
+                  <FaCreditCard size={40} className="text-white" />
+                </div>
+                <h2 className="fw-bold" style={{ color: '#2c3e50' }}>Forex CMS</h2>
                 <p className="text-muted">Create your account</p>
               </div>
 
@@ -202,11 +212,26 @@ const Register = () => {
                 </Form.Group>
 
                 <Button
-                  variant="primary"
                   type="submit"
                   className="w-100 mb-3"
                   disabled={isLoading || !passwordMatch}
                   size="lg"
+                  style={{
+                    backgroundColor: '#4ecdc4',
+                    borderColor: '#4ecdc4',
+                    color: 'white',
+                    borderRadius: '25px',
+                    fontWeight: '600',
+                    transition: 'all 0.3s ease'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.target.style.backgroundColor = '#44a08d';
+                    e.target.style.borderColor = '#44a08d';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.target.style.backgroundColor = '#4ecdc4';
+                    e.target.style.borderColor = '#4ecdc4';
+                  }}
                 >
                   {isLoading ? (
                     <>
@@ -228,7 +253,13 @@ const Register = () => {
                 <div className="text-center">
                   <p className="mb-0">
                     Already have an account?{' '}
-                    <Link to="/login" className="text-decoration-none">
+                    <Link 
+                      to="/login" 
+                      className="text-decoration-none"
+                      style={{ color: '#4ecdc4', fontWeight: '500' }}
+                      onMouseEnter={(e) => e.target.style.color = '#44a08d'}
+                      onMouseLeave={(e) => e.target.style.color = '#4ecdc4'}
+                    >
                       Sign in here
                     </Link>
                   </p>

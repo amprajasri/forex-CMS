@@ -14,8 +14,10 @@ const initializeDatabase = () => {
           rejectUnauthorized: false // For cloud databases
         },
         max: 20,
-        idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 2000,
+        idleTimeoutMillis: 60000, // Increased to 60 seconds
+        connectionTimeoutMillis: 10000, // Increased to 10 seconds
+        acquireTimeoutMillis: 60000, // Added acquire timeout
+        createTimeoutMillis: 30000, // Added create timeout
       });
     } else {
       // Fallback to individual environment variables
@@ -26,8 +28,10 @@ const initializeDatabase = () => {
         user: process.env.DB_USER || 'postgres',
         password: process.env.DB_PASSWORD || '',
         max: 20,
-        idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 2000,
+        idleTimeoutMillis: 60000, // Increased to 60 seconds
+        connectionTimeoutMillis: 10000, // Increased to 10 seconds
+        acquireTimeoutMillis: 60000, // Added acquire timeout
+        createTimeoutMillis: 30000, // Added create timeout
       });
     }
 

@@ -73,27 +73,39 @@ class AuthController {
   }
 
   // User login
-  static async login(req, res) {
+  static async login(req, res, next) {
     try {
       const { email, password } = req.body;
 
       // Find user
       const user = await User.findByEmail(email);
       if (!user) {
-        return res.status(401).json({
-          success: false,
-          message: 'Invalid email or password'
+        // Record failed login attempt
+        const { recordFailedLogin } = require('../../shared/middleware');
+        return recordFailedLogin(req, res, () => {
+          res.status(401).json({
+            success: false,
+            message: 'Invalid email or password'
+          });
         });
       }
 
       // Verify password
       const isValidPassword = await auth.comparePassword(password, user.password_hash);
       if (!isValidPassword) {
-        return res.status(401).json({
-          success: false,
-          message: 'Invalid email or password'
+        // Record failed login attempt
+        const { recordFailedLogin } = require('../../shared/middleware');
+        return recordFailedLogin(req, res, () => {
+          res.status(401).json({
+            success: false,
+            message: 'Invalid email or password'
+          });
         });
       }
+
+      // Clear failed attempts on successful login
+      const { clearFailedAttempts } = require('../../shared/middleware');
+      clearFailedAttempts(req, res, () => { });
 
       // Generate tokens
       const tokenPayload = {
@@ -150,7 +162,7 @@ class AuthController {
 
       // Verify refresh token
       const decoded = auth.verifyToken(refreshToken);
-      
+
       // Find user to ensure they still exist and are active
       const user = await User.findById(decoded.id);
       if (!user) {
@@ -203,7 +215,7 @@ class AuthController {
       }
 
       const decoded = auth.verifyToken(token);
-      
+
       // Find user to ensure they still exist and are active
       const user = await User.findById(decoded.id);
       if (!user) {
@@ -238,8 +250,34 @@ class AuthController {
   // Change password
   static async changePassword(req, res) {
     try {
+      console.log('Raw request body:', req.body);
+      console.log('Request user:', req.user);
+      
       const { currentPassword, newPassword } = req.body;
       const userId = req.user.id;
+
+      console.log('Change password debug:', {
+        hasCurrentPassword: !!currentPassword,
+        hasNewPassword: !!newPassword,
+        currentPasswordType: typeof currentPassword,
+        currentPasswordValue: currentPassword,
+        userId,
+        userEmail: req.user.email
+      });
+
+      if (!currentPassword) {
+        return res.status(400).json({
+          success: false,
+          message: 'Current password is required'
+        });
+      }
+
+      if (!newPassword) {
+        return res.status(400).json({
+          success: false,
+          message: 'New password is required'
+        });
+      }
 
       // Get user with password hash
       const user = await User.findByEmail(req.user.email);
@@ -250,7 +288,29 @@ class AuthController {
         });
       }
 
+      console.log('User lookup debug:', {
+        userFound: !!user,
+        hasPasswordHash: !!user.password_hash,
+        passwordHashType: typeof user.password_hash
+      });
+
       // Verify current password
+      if (!currentPassword || typeof currentPassword !== 'string') {
+        console.error('Invalid currentPassword:', { currentPassword, type: typeof currentPassword });
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid current password format'
+        });
+      }
+
+      if (!user.password_hash || typeof user.password_hash !== 'string') {
+        console.error('Invalid password_hash from DB:', { password_hash: user.password_hash, type: typeof user.password_hash });
+        return res.status(500).json({
+          success: false,
+          message: 'Database password hash error'
+        });
+      }
+
       const isValidPassword = await auth.comparePassword(currentPassword, user.password_hash);
       if (!isValidPassword) {
         return res.status(400).json({

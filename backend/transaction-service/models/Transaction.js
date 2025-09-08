@@ -196,6 +196,129 @@ class Transaction {
     return result.rows[0];
   }
 
+  static async findByUserId(userId, filters = {}) {
+    let query = `
+      SELECT t.*, 
+             c.code as currency_code, c.symbol as currency_symbol, c.name as currency_name,
+             cc.code as converted_currency_code, cc.symbol as converted_currency_symbol,
+             card.card_number, card.bank_name, card.id as card_id
+      FROM transactions t
+      LEFT JOIN currencies c ON t.currency_id = c.id
+      LEFT JOIN currencies cc ON t.converted_currency_id = cc.id
+      JOIN cards card ON t.account_id = card.id
+      WHERE card.user_id = $1 AND card.is_active = true
+    `;
+
+    const values = [userId];
+    let paramCount = 2;
+
+    // Apply filters
+    if (filters.type) {
+      query += ` AND t.type = $${paramCount}`;
+      values.push(filters.type);
+      paramCount++;
+    }
+
+    if (filters.currencyId) {
+      query += ` AND t.currency_id = $${paramCount}`;
+      values.push(filters.currencyId);
+      paramCount++;
+    }
+
+    if (filters.cardId) {
+      query += ` AND t.account_id = $${paramCount}`;
+      values.push(filters.cardId);
+      paramCount++;
+    }
+
+    if (filters.startDate) {
+      query += ` AND t.created_at >= $${paramCount}`;
+      values.push(filters.startDate);
+      paramCount++;
+    }
+
+    if (filters.endDate) {
+      query += ` AND t.created_at <= $${paramCount}`;
+      values.push(filters.endDate);
+      paramCount++;
+    }
+
+    if (filters.status) {
+      query += ` AND t.status = $${paramCount}`;
+      values.push(filters.status);
+      paramCount++;
+    }
+
+    // Pagination
+    const page = filters.page || 1;
+    const limit = filters.limit || 20;
+    const offset = (page - 1) * limit;
+
+    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    values.push(limit, offset);
+
+    const result = await database.query(query, values);
+
+    // Get total count for pagination
+    let countQuery = `
+      SELECT COUNT(*) 
+      FROM transactions t
+      JOIN cards card ON t.account_id = card.id
+      WHERE card.user_id = $1 AND card.is_active = true
+    `;
+    const countValues = [userId];
+    let countParamCount = 2;
+
+    if (filters.type) {
+      countQuery += ` AND t.type = $${countParamCount}`;
+      countValues.push(filters.type);
+      countParamCount++;
+    }
+
+    if (filters.currencyId) {
+      countQuery += ` AND t.currency_id = $${countParamCount}`;
+      countValues.push(filters.currencyId);
+      countParamCount++;
+    }
+
+    if (filters.cardId) {
+      countQuery += ` AND t.account_id = $${countParamCount}`;
+      countValues.push(filters.cardId);
+      countParamCount++;
+    }
+
+    if (filters.startDate) {
+      countQuery += ` AND t.created_at >= $${countParamCount}`;
+      countValues.push(filters.startDate);
+      countParamCount++;
+    }
+
+    if (filters.endDate) {
+      countQuery += ` AND t.created_at <= $${countParamCount}`;
+      countValues.push(filters.endDate);
+      countParamCount++;
+    }
+
+    if (filters.status) {
+      countQuery += ` AND t.status = $${countParamCount}`;
+      countValues.push(filters.status);
+      countParamCount++;
+    }
+
+    const countResult = await database.query(countQuery, countValues);
+    const total = parseInt(countResult.rows[0].count);
+
+    return {
+      transactions: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    };
+  }
+
   static async getTransactionSummary(cardId, filters = {}) {
     let query = `
       SELECT 

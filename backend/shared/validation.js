@@ -32,6 +32,32 @@ const userLoginSchema = Joi.object({
   password: Joi.string().required()
 });
 
+const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required().messages({
+    'any.required': 'Current password is required'
+  }),
+  newPassword: Joi.string().min(6).required().messages({
+    'string.min': 'New password must be at least 6 characters long',
+    'any.required': 'New password is required'
+  })
+});
+
+const userProfileUpdateSchema = Joi.object({
+  firstName: Joi.string().min(2).max(50).required().messages({
+    'string.min': 'First name must be at least 2 characters long',
+    'string.max': 'First name must not exceed 50 characters',
+    'any.required': 'First name is required'
+  }),
+  lastName: Joi.string().min(2).max(50).required().messages({
+    'string.min': 'Last name must be at least 2 characters long',
+    'string.max': 'Last name must not exceed 50 characters',
+    'any.required': 'Last name is required'
+  }),
+  phone: Joi.string().pattern(/^[\+]?[1-9][\d]{0,15}$/).optional().allow('').messages({
+    'string.pattern.base': 'Please provide a valid phone number'
+  })
+});
+
 // Transaction validation schemas
 const transactionSchema = Joi.object({
   cardId: Joi.string().uuid().required(),
@@ -115,6 +141,8 @@ const validateRequest = (schema, property = 'body') => {
 module.exports = {
   userRegistrationSchema,
   userLoginSchema,
+  changePasswordSchema,
+  userProfileUpdateSchema,
   transactionSchema,
   forexCardSchema,
   exchangeRateSchema,

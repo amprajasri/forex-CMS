@@ -76,7 +76,7 @@ router.put('/card/:cardId/currency/:currencyId', async (req, res) => {
       });
     }
 
-    const updatedBalance = await ForexCard.updateBalance(cardId, currencyId, amount, operation);
+    const updatedBalance = await card.updateBalance(currencyId, amount, operation);
 
     res.json({
       success: true,

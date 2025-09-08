@@ -220,6 +220,43 @@ class TransactionController {
     }
   }
 
+  static async getUserTransactions(req, res) {
+    try {
+      const userId = req.user.id;
+      
+      const filters = {
+        ...req.query,
+        page: parseInt(req.query.page) || 1,
+        limit: parseInt(req.query.limit) || 20
+      };
+
+      const result = await Transaction.findByUserId(userId, filters);
+
+      serviceLogger.info('User transactions fetched successfully', { 
+        userId,
+        transactionCount: result.transactions.length,
+        page: filters.page,
+        limit: filters.limit
+      });
+
+      res.json({
+        success: true,
+        data: result
+      });
+
+    } catch (error) {
+      serviceLogger.error('Get user transactions error', { 
+        error: error.message, 
+        userId: req.user?.id
+      });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to fetch user transactions',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
   static async getTransactionSummary(req, res) {
     try {
       const userId = req.user.id;

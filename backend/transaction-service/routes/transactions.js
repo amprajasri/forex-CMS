@@ -4,6 +4,10 @@ const TransactionController = require('../controllers/TransactionController');
 
 const router = express.Router();
 
+// User-specific routes (must come before parameterized routes)
+// GET /api/transactions/user - Get all transactions for authenticated user across all cards
+router.get('/user', TransactionController.getUserTransactions);
+
 // GET /api/transactions/:transactionId - Get specific transaction
 router.get('/:transactionId', TransactionController.getTransactionById);
 

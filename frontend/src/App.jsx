@@ -61,17 +61,17 @@ function App() {
           <Routes>
             {/* Test Route - Direct dashboard access */}
             <Route path="/dashboard" element={<Dashboard />} />
-            
+
             {/* Public Routes */}
-            <Route 
-              path="/login" 
-              element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />} 
+            <Route
+              path="/login"
+              element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
             />
-            <Route 
-              path="/register" 
-              element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />} 
+            <Route
+              path="/register"
+              element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
             />
-            
+
             {/* Protected Routes */}
             <Route path="/" element={<ProtectedRoute />}>
               <Route index element={<Navigate to="/dashboard" />} />
@@ -81,11 +81,11 @@ function App() {
               <Route path="alerts" element={<Alerts />} />
               <Route path="profile" element={<Profile />} />
             </Route>
-            
+
             {/* Catch all route */}
-            <Route 
-              path="*" 
-              element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} />} 
+            <Route
+              path="*"
+              element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} />}
             />
           </Routes>
         </main>

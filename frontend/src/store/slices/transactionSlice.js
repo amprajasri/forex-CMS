@@ -14,6 +14,18 @@ export const fetchTransactions = createAsyncThunk(
   }
 );
 
+export const fetchUserTransactions = createAsyncThunk(
+  'transactions/fetchUserTransactions',
+  async (filters = {}, { rejectWithValue }) => {
+    try {
+      const response = await transactionService.getUserTransactions(filters);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to fetch user transactions');
+    }
+  }
+);
+
 export const createTransaction = createAsyncThunk(
   'transactions/createTransaction',
   async (transactionData, { rejectWithValue }) => {
@@ -106,11 +118,37 @@ const transactionSlice = createSlice({
       })
       .addCase(fetchTransactions.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.transactions = action.payload.transactions;
-        state.pagination = action.payload.pagination;
+        state.transactions = action.payload.data?.transactions || [];
+        state.pagination = action.payload.data?.pagination || {
+          page: 1,
+          limit: 20,
+          total: 0,
+          totalPages: 0
+        };
         state.error = null;
       })
       .addCase(fetchTransactions.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload;
+      })
+      
+      // Fetch user transactions (across all cards)
+      .addCase(fetchUserTransactions.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchUserTransactions.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.transactions = action.payload.data?.transactions || [];
+        state.pagination = action.payload.data?.pagination || {
+          page: 1,
+          limit: 20,
+          total: 0,
+          totalPages: 0
+        };
+        state.error = null;
+      })
+      .addCase(fetchUserTransactions.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
       })

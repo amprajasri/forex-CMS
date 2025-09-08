@@ -9,7 +9,7 @@ const serviceLogger = logger.createLogger('exchange-rate-service');
 router.get('/current', async (req, res) => {
   try {
     const rates = await ExchangeRateService.getCurrentRates();
-    
+
     res.json({
       success: true,
       data: {
@@ -86,7 +86,7 @@ router.get('/history/:fromCurrency/:toCurrency', async (req, res) => {
 router.post('/refresh', async (req, res) => {
   try {
     await ExchangeRateService.updateAllRates();
-    
+
     res.json({
       success: true,
       message: 'Exchange rates refreshed successfully'

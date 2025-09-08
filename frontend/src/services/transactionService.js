@@ -35,6 +35,17 @@ const transactionService = {
     });
     return api.get(`/transactions?${params.toString()}`);
   },
+
+  // Get all transactions for authenticated user across all cards
+  getUserTransactions: (filters = {}) => {
+    const params = new URLSearchParams();
+    Object.keys(filters).forEach(key => {
+      if (filters[key] !== null && filters[key] !== undefined) {
+        params.append(key, filters[key]);
+      }
+    });
+    return api.get(`/transactions/user?${params.toString()}`);
+  },
   
   getTransactionById: (id) => api.get(`/transactions/${id}`),
   

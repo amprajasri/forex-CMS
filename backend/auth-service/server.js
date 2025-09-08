@@ -3,10 +3,10 @@ const express = require('express');
 const path = require('path');
 
 // Import shared utilities
-const { 
-  database, 
-  logger, 
-  middleware 
+const {
+  database,
+  logger,
+  middleware
 } = require('../shared');
 
 // Import routes
@@ -28,9 +28,14 @@ app.use(middleware.helmet);
 app.use(middleware.cors);
 
 // Rate limiting
-app.use('/api/auth/login', middleware.authRateLimiter);
 app.use('/api/auth/register', middleware.authRateLimiter);
-app.use('/api', middleware.apiRateLimiter);
+// Exclude user profile endpoints from rate limiting for better UX
+app.use('/api', (req, res, next) => {
+  if (req.path.startsWith('/users/profile')) {
+    return next();
+  }
+  return middleware.apiRateLimiter(req, res, next);
+});
 
 // Body parsing middleware
 app.use(express.json({ limit: '10mb' }));

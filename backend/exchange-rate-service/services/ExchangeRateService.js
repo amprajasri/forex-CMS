@@ -14,7 +14,7 @@ class ExchangeRateService {
     try {
       // Using the real Exchange Rate API with the provided key
       const API_KEY = process.env.EXCHANGE_RATE_API_KEY;
-      
+
       // Debug logging
       const envPath = path.resolve(__dirname, '../.env');
       serviceLogger.info('Environment check', {
@@ -27,14 +27,14 @@ class ExchangeRateService {
         cwdPath: process.cwd(),
         dirname: __dirname
       });
-      
+
       if (!API_KEY) {
         throw new Error('Exchange Rate API key is not configured');
       }
 
-      // Use the v6 API endpoint format as shown in your example
-      const url = `https://v6.exchangerate-api.com/v6/${API_KEY}/latest/USD`;
-      
+      // Use the v6 API endpoint format with INR as base currency
+      const url = `https://v6.exchangerate-api.com/v6/${API_KEY}/latest/INR`;
+
       const response = await axios.get(url, {
         timeout: 10000
       });
@@ -48,7 +48,7 @@ class ExchangeRateService {
       });
 
       if (response.data && response.data.result === 'success' && response.data.conversion_rates) {
-        serviceLogger.info('Successfully fetched rates from API', { 
+        serviceLogger.info('Successfully fetched rates from API', {
           ratesCount: Object.keys(response.data.conversion_rates).length,
           baseCode: response.data.base_code
         });
@@ -58,7 +58,7 @@ class ExchangeRateService {
       throw new Error('Invalid API response format');
     } catch (error) {
       serviceLogger.error('Failed to fetch rates from API', { error: error.message });
-      
+
       // Return null instead of fallback data to indicate failure
       // The calling function should handle this appropriately
       throw new Error(`Exchange rate API is not available: ${error.message}`);
@@ -68,7 +68,7 @@ class ExchangeRateService {
   static async updateAllRates() {
     try {
       const rates = await this.fetchRatesFromAPI();
-      
+
       // Get all currencies
       const currenciesQuery = 'SELECT id, code FROM currencies WHERE is_active = true';
       const currenciesResult = await database.query(currenciesQuery);
@@ -80,9 +80,9 @@ class ExchangeRateService {
         currencyMap[currency.code] = currency.id;
       });
 
-      const usdId = currencyMap['USD'];
-      if (!usdId) {
-        throw new Error('USD currency not found in database');
+      const inrId = currencyMap['INR'];
+      if (!inrId) {
+        throw new Error('INR currency not found in database');
       }
 
       // Clear current rates
@@ -97,7 +97,7 @@ class ExchangeRateService {
             VALUES ($1, $2, $3, CURRENT_DATE, 'API', true)
             ON CONFLICT (base_currency_id, target_currency_id, rate_date, source)
             DO UPDATE SET rate = $3, is_current = true
-          `, [usdId, currencyId, rate]);
+          `, [inrId, currencyId, rate]);
 
           // Also insert reverse rate
           await database.query(`
@@ -105,12 +105,12 @@ class ExchangeRateService {
             VALUES ($1, $2, $3, CURRENT_DATE, 'API', true)
             ON CONFLICT (base_currency_id, target_currency_id, rate_date, source)
             DO UPDATE SET rate = $3, is_current = true
-          `, [currencyId, usdId, 1 / rate]);
+          `, [currencyId, inrId, 1 / rate]);
         }
       }
 
-      serviceLogger.info('Exchange rates updated successfully', { 
-        ratesCount: Object.keys(rates).length 
+      serviceLogger.info('Exchange rates updated successfully', {
+        ratesCount: Object.keys(rates).length
       });
 
       return rates;
@@ -136,7 +136,7 @@ class ExchangeRateService {
         WHERE er.is_current = true
         ORDER BY fc.code, tc.code
       `;
-      
+
       const result = await database.query(query);
       return result.rows;
     } catch (error) {
@@ -165,9 +165,9 @@ class ExchangeRateService {
         WHERE fc.code = $1 AND tc.code = $2 AND er.is_current = true
         LIMIT 1
       `;
-      
+
       const result = await database.query(query, [fromCurrency, toCurrency]);
-      
+
       if (result.rows.length === 0) {
         throw new Error(`Exchange rate not found for ${fromCurrency} to ${toCurrency}`);
       }
@@ -202,7 +202,7 @@ class ExchangeRateService {
         AND er.rate_date >= CURRENT_DATE - INTERVAL '${days} days'
         ORDER BY er.rate_date DESC
       `;
-      
+
       const result = await database.query(query, [fromCurrency, toCurrency]);
       return result.rows;
     } catch (error) {
