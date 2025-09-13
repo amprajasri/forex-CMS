@@ -1,9 +1,11 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
 const REFRESH_TOKEN_EXPIRES_IN = process.env.REFRESH_TOKEN_EXPIRES_IN || '7d';
+const VERIFICATION_TOKEN_BYTES = 32;
 
 // Generate JWT token
 const generateToken = (payload, expiresIn = JWT_EXPIRES_IN) => {
@@ -37,7 +39,7 @@ const hashPassword = async (password) => {
 };
 
 // Compare password
-const comparePassword = async (password, hashedPassword) => {
+const comparePasswords = async (password, hashedPassword) => {
   return await bcrypt.compare(password, hashedPassword);
 };
 
@@ -47,9 +49,9 @@ const authenticateToken = (req, res, next) => {
   const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
 
   if (!token) {
-    return res.status(401).json({ 
-      success: false, 
-      message: 'Access token required' 
+    return res.status(401).json({
+      success: false,
+      message: 'Access token required'
     });
   }
 
@@ -58,9 +60,9 @@ const authenticateToken = (req, res, next) => {
     req.user = decoded;
     next();
   } catch (error) {
-    return res.status(403).json({ 
-      success: false, 
-      message: error.message 
+    return res.status(403).json({
+      success: false,
+      message: error.message
     });
   }
 };
@@ -69,16 +71,16 @@ const authenticateToken = (req, res, next) => {
 const authorize = (roles = []) => {
   return (req, res, next) => {
     if (!req.user) {
-      return res.status(401).json({ 
-        success: false, 
-        message: 'User not authenticated' 
+      return res.status(401).json({
+        success: false,
+        message: 'User not authenticated'
       });
     }
 
     if (roles.length && !roles.includes(req.user.role)) {
-      return res.status(403).json({ 
-        success: false, 
-        message: 'Insufficient permissions' 
+      return res.status(403).json({
+        success: false,
+        message: 'Insufficient permissions'
       });
     }
 
@@ -91,7 +93,8 @@ module.exports = {
   generateRefreshToken,
   verifyToken,
   hashPassword,
-  comparePassword,
+  comparePasswords,
   authenticateToken,
-  authorize
+  authorize,
+  generateVerificationToken: () => crypto.randomBytes(VERIFICATION_TOKEN_BYTES).toString('hex')
 };

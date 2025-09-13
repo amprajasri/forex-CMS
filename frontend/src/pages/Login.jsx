@@ -40,7 +40,7 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
-    
+
     if (form.checkValidity() === false) {
       e.stopPropagation();
       setValidated(true);
@@ -52,7 +52,7 @@ const Login = () => {
       console.log('Dispatching login action with:', formData);
       const result = await dispatch(loginUser(formData));
       console.log('Login dispatch result:', result);
-      
+
       if (result.type === 'auth/login/fulfilled') {
         console.log('Login successful, navigating to dashboard');
         navigate('/dashboard', { replace: true });
@@ -129,6 +129,17 @@ const Login = () => {
                   <Form.Control.Feedback type="invalid">
                     Password is required.
                   </Form.Control.Feedback>
+                  <div className="text-end mt-2">
+                    <Link
+                      to="/forgot-password"
+                      className="text-decoration-none small"
+                      style={{ color: '#4ecdc4' }}
+                      onMouseEnter={(e) => e.target.style.color = '#44a08d'}
+                      onMouseLeave={(e) => e.target.style.color = '#4ecdc4'}
+                    >
+                      Forgot Password?
+                    </Link>
+                  </div>
                 </Form.Group>
 
                 <Button
@@ -173,8 +184,8 @@ const Login = () => {
                 <div className="text-center">
                   <p className="mb-0">
                     Don't have an account?{' '}
-                    <Link 
-                      to="/register" 
+                    <Link
+                      to="/register"
                       className="text-decoration-none"
                       style={{ color: '#4ecdc4', fontWeight: '500' }}
                       onMouseEnter={(e) => e.target.style.color = '#44a08d'}

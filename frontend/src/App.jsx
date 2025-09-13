@@ -9,6 +9,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 // Pages
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import Dashboard from './pages/Dashboard_Simple';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
@@ -70,6 +71,10 @@ function App() {
             <Route
               path="/register"
               element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
+            />
+            <Route
+              path="/forgot-password"
+              element={isAuthenticated ? <Navigate to="/dashboard" /> : <ForgotPasswordPage />}
             />
 
             {/* Protected Routes */}

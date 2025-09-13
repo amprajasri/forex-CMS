@@ -16,6 +16,7 @@ import Features from './pages/Features';
 import ContactUs from './pages/ContactUs';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
@@ -77,11 +78,15 @@ function AppContent() {
           {/* Auth routes */}
           <Route
             path="/login"
-            element={!isAuthenticated ? <Login /> : <Navigate to="/dashboard" />}
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
           />
           <Route
             path="/register"
-            element={!isAuthenticated ? <Register /> : <Navigate to="/dashboard" />}
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
+          />
+          <Route
+            path="/forgot-password"
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <ForgotPasswordPage />}
           />
 
           {/* Protected routes */}
@@ -126,6 +131,7 @@ function AppContent() {
             }
           />
         </Routes>
+        {!isAuthenticated && <Footer />}
       </div>
     </Router>
   );

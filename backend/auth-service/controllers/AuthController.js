@@ -1,5 +1,6 @@
 const { auth, logger } = require('../../shared');
 const User = require('../models/User');
+const crypto = require('crypto');
 
 const serviceLogger = logger.createLogger('auth-service');
 
@@ -21,17 +22,34 @@ class AuthController {
       // Hash password
       const passwordHash = await auth.hashPassword(password);
 
-      // Create user
+      // Generate verification token
+      const verificationToken = crypto.randomBytes(32).toString('hex');
+
+      // Create user with verification token
       const user = await User.create({
         email,
         passwordHash,
         firstName,
         lastName,
         phone,
-        role: 'USER'
+        role: 'USER',
+        verification_token: verificationToken,
+        email_verified: false
       });
 
-      // Generate tokens
+      try {
+        // Send verification email
+        const { sendVerificationEmail } = require('../../shared/smtpService');
+        await sendVerificationEmail(user.email, verificationToken, user.first_name);
+        serviceLogger.info('Verification email sent', { userId: user.id, email: user.email });
+      } catch (emailError) {
+        serviceLogger.error('Failed to send verification email', {
+          userId: user.id,
+          error: emailError.message,
+          stack: emailError.stack
+        });
+        // Don't fail registration if email sending fails
+      }
       const tokenPayload = {
         id: user.id,
         email: user.email,
@@ -41,7 +59,6 @@ class AuthController {
       const accessToken = auth.generateToken(tokenPayload);
       const refreshToken = auth.generateRefreshToken(tokenPayload);
 
-      serviceLogger.info('User registered successfully', { userId: user.id, email: user.email });
 
       res.status(201).json({
         success: true,
@@ -63,10 +80,14 @@ class AuthController {
       });
 
     } catch (error) {
-      serviceLogger.error('Registration error', { error: error.message, stack: error.stack });
+      serviceLogger.error('Registration error', {
+        error: error.message,
+        stack: error.stack,
+        email: req.body.email
+      });
       res.status(500).json({
         success: false,
-        message: 'Registration failed',
+        message: 'Failed to register user',
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
     }
@@ -91,7 +112,7 @@ class AuthController {
       }
 
       // Verify password
-      const isValidPassword = await auth.comparePassword(password, user.password_hash);
+      const isValidPassword = await auth.comparePasswords(password, user.password_hash);
       if (!isValidPassword) {
         // Record failed login attempt
         const { recordFailedLogin } = require('../../shared/middleware');
@@ -147,54 +168,24 @@ class AuthController {
       });
     }
   }
-
   // Refresh token
   static async refreshToken(req, res) {
     try {
       const { refreshToken } = req.body;
 
       if (!refreshToken) {
-        return res.status(401).json({
+        return res.status(400).json({
           success: false,
-          message: 'Refresh token required'
+          message: 'Refresh token is required'
         });
       }
 
-      // Verify refresh token
-      const decoded = auth.verifyToken(refreshToken);
-
-      // Find user to ensure they still exist and are active
-      const user = await User.findById(decoded.id);
-      if (!user) {
-        return res.status(401).json({
-          success: false,
-          message: 'Invalid refresh token'
-        });
-      }
-
-      // Generate new tokens
-      const tokenPayload = {
-        id: user.id,
-        email: user.email,
-        role: user.role
-      };
-
-      const accessToken = auth.generateToken(tokenPayload);
-      const newRefreshToken = auth.generateRefreshToken(tokenPayload);
-
+      const tokens = await auth.refreshToken(refreshToken);
       res.json({
         success: true,
-        message: 'Token refreshed successfully',
-        data: {
-          tokens: {
-            accessToken,
-            refreshToken: newRefreshToken
-          }
-        }
+        ...tokens
       });
-
     } catch (error) {
-      serviceLogger.error('Refresh token error', { error: error.message });
       res.status(401).json({
         success: false,
         message: 'Invalid refresh token'
@@ -209,40 +200,31 @@ class AuthController {
 
       if (!token) {
         return res.status(400).json({
-          success: false,
-          message: 'Token required'
+          valid: false,
+          message: 'Token is required'
         });
       }
 
-      const decoded = auth.verifyToken(token);
+      const decoded = await auth.verifyToken(token);
 
-      // Find user to ensure they still exist and are active
+      // Check if user still exists
       const user = await User.findById(decoded.id);
       if (!user) {
-        return res.status(401).json({
-          success: false,
-          message: 'Invalid token - user not found'
-        });
+        return res.json({ valid: false, message: 'User not found' });
       }
 
       res.json({
-        success: true,
-        message: 'Token is valid',
-        data: {
-          user: {
-            id: user.id,
-            email: user.email,
-            firstName: user.first_name,
-            lastName: user.last_name,
-            role: user.role
-          }
+        valid: true,
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role
         }
       });
-
     } catch (error) {
-      res.status(401).json({
-        success: false,
-        message: error.message
+      res.json({
+        valid: false,
+        message: 'Invalid token'
       });
     }
   }
@@ -250,37 +232,10 @@ class AuthController {
   // Change password
   static async changePassword(req, res) {
     try {
-      console.log('Raw request body:', req.body);
-      console.log('Request user:', req.user);
-      
       const { currentPassword, newPassword } = req.body;
       const userId = req.user.id;
 
-      console.log('Change password debug:', {
-        hasCurrentPassword: !!currentPassword,
-        hasNewPassword: !!newPassword,
-        currentPasswordType: typeof currentPassword,
-        currentPasswordValue: currentPassword,
-        userId,
-        userEmail: req.user.email
-      });
-
-      if (!currentPassword) {
-        return res.status(400).json({
-          success: false,
-          message: 'Current password is required'
-        });
-      }
-
-      if (!newPassword) {
-        return res.status(400).json({
-          success: false,
-          message: 'New password is required'
-        });
-      }
-
-      // Get user with password hash
-      const user = await User.findByEmail(req.user.email);
+      const user = await User.findById(userId);
       if (!user) {
         return res.status(404).json({
           success: false,
@@ -288,42 +243,35 @@ class AuthController {
         });
       }
 
-      console.log('User lookup debug:', {
-        userFound: !!user,
-        hasPasswordHash: !!user.password_hash,
-        passwordHashType: typeof user.password_hash
+      // Debug log before password comparison
+      console.log('Change password debug:', {
+        userId: user.id,
+        hasPasswordHash: 'passwordHash' in user,
+        hasPassword_hash: 'password_hash' in user,
+        userFields: Object.keys(user)
       });
 
       // Verify current password
-      if (!currentPassword || typeof currentPassword !== 'string') {
-        console.error('Invalid currentPassword:', { currentPassword, type: typeof currentPassword });
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid current password format'
-        });
-      }
-
-      if (!user.password_hash || typeof user.password_hash !== 'string') {
-        console.error('Invalid password_hash from DB:', { password_hash: user.password_hash, type: typeof user.password_hash });
+      const passwordToCheck = user.passwordHash || user.password_hash;
+      if (!passwordToCheck) {
+        console.error('No password hash found in user object');
         return res.status(500).json({
           success: false,
-          message: 'Database password hash error'
+          message: 'Internal server error: User password data is missing'
         });
       }
 
-      const isValidPassword = await auth.comparePassword(currentPassword, user.password_hash);
-      if (!isValidPassword) {
-        return res.status(400).json({
+      const isMatch = await auth.comparePasswords(currentPassword, passwordToCheck);
+      if (!isMatch) {
+        return res.status(401).json({
           success: false,
           message: 'Current password is incorrect'
         });
       }
 
-      // Hash new password
-      const newPasswordHash = await auth.hashPassword(newPassword);
-
       // Update password
-      await User.updatePassword(userId, newPasswordHash);
+      const hashedPassword = await auth.hashPassword(newPassword);
+      await User.updatePassword(userId, hashedPassword);
 
       serviceLogger.info('Password changed successfully', { userId });
 
@@ -333,11 +281,124 @@ class AuthController {
       });
 
     } catch (error) {
-      serviceLogger.error('Change password error', { error: error.message, userId: req.user?.id });
+      serviceLogger.error('Change password error', {
+        error: error.message,
+        userId: req.user?.id
+      });
       res.status(500).json({
         success: false,
         message: 'Failed to change password',
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  // Request password reset email
+  static async requestPasswordReset(req, res) {
+    try {
+      const { email } = req.body;
+
+      const user = await User.findByEmail(email);
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found'
+        });
+      }
+
+      // Generate reset token (valid for 1 hour)
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      const resetTokenExpiry = Date.now() + 3600000; // 1 hour from now
+
+      // Update user with reset token
+      await User.update(user.id, {
+        reset_token: resetToken,
+        reset_token_expiry: new Date(resetTokenExpiry)
+      });
+
+      // Send reset email
+      const resetLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
+
+      await require('../../shared/smtpService').sendEmail(
+        user.email,
+        'Password Reset Request',
+        `Please click the following link to reset your password: <a href="${resetLink}">Reset Password</a>`
+      );
+
+      serviceLogger.info('Password reset email sent', { userId: user.id });
+
+      res.json({
+        success: true,
+        message: 'Password reset email sent successfully'
+      });
+
+    } catch (error) {
+      serviceLogger.error('Request password reset error', {
+        error: error.message,
+        stack: error.stack
+      });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to process password reset request'
+      });
+    }
+  }
+
+  // Reset password with token
+  static async resetPassword(req, res) {
+    try {
+      const { token, newPassword } = req.body;
+
+      if (!token || !newPassword) {
+        return res.status(400).json({
+          success: false,
+          message: 'Token and new password are required'
+        });
+      }
+
+      // Find user by reset token
+      const user = await User.findByResetToken(token);
+
+      if (!user) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid or expired token'
+        });
+      }
+
+      // Check if token is expired
+      if (new Date(user.reset_token_expiry) < new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password reset token has expired'
+        });
+      }
+
+      // Hash the new password
+      const hashedPassword = await auth.hashPassword(newPassword);
+
+      // Update user password and clear reset token
+      await User.update(user.id, {
+        password_hash: hashedPassword,
+        reset_token: null,
+        reset_token_expiry: null
+      });
+
+      serviceLogger.info('Password reset successful', { userId: user.id });
+
+      res.json({
+        success: true,
+        message: 'Password has been reset successfully'
+      });
+
+    } catch (error) {
+      serviceLogger.error('Reset password error', {
+        error: error.message,
+        stack: error.stack
+      });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to reset password'
       });
     }
   }
