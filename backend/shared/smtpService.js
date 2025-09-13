@@ -2,18 +2,61 @@ const nodemailer = require('nodemailer');
 const { createLogger } = require('./logger');
 const logger = createLogger('smtp-service');
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: process.env.SMTP_PORT || 587,
-  secure: process.env.SMTP_SECURE === 'true',
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASSWORD
+// Lazy-loaded transporter to avoid initialization unless actually used
+let transporter = null;
+
+const getTransporter = () => {
+  if (!transporter) {
+    // Check if required environment variables are set
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      logger.error('SMTP configuration incomplete', {
+        hasUser: !!process.env.SMTP_USER,
+        hasPassword: !!process.env.SMTP_PASSWORD,
+        host: process.env.SMTP_HOST || 'smtp.gmail.com'
+      });
+      throw new Error('SMTP configuration is incomplete. Please check SMTP_USER and SMTP_PASSWORD environment variables.');
+    }
+
+    try {
+      transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.SMTP_PORT) || 587,
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASSWORD
+        }
+      });
+      
+      // Verify the connection
+      transporter.verify((error, success) => {
+        if (error) {
+          logger.error('SMTP verification failed', { error: error.message });
+        } else {
+          logger.info('SMTP server is ready to take our messages');
+        }
+      });
+      
+      logger.info('SMTP transporter initialized', {
+        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.SMTP_PORT) || 587,
+        secure: process.env.SMTP_SECURE === 'true',
+        user: process.env.SMTP_USER
+      });
+    } catch (error) {
+      logger.error('Failed to create SMTP transporter', { error: error.message });
+      throw error;
+    }
   }
-});
+  return transporter;
+};
 
 const sendEmail = async (to, subject, html) => {
   try {
+    logger.info('Attempting to send email', { to, subject });
+    
+    const transporter = getTransporter();
+    
     const mailOptions = {
       from: `"${process.env.EMAIL_FROM_NAME || 'Forex CMS'}" <${process.env.SMTP_USER}>`,
       to,
@@ -21,12 +64,23 @@ const sendEmail = async (to, subject, html) => {
       html
     };
 
+    logger.info('Sending email with options', { 
+      from: mailOptions.from, 
+      to: mailOptions.to, 
+      subject: mailOptions.subject 
+    });
+
     const info = await transporter.sendMail(mailOptions);
-    logger.info('Email sent', { to, messageId: info.messageId });
+    logger.info('Email sent successfully', { to, messageId: info.messageId });
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    logger.error('Failed to send email', { error: error.message, to });
-    throw new Error('Failed to send verification email');
+    logger.error('Failed to send email', { 
+      error: error.message, 
+      code: error.code,
+      command: error.command,
+      to 
+    });
+    throw new Error(`Failed to send email: ${error.message}`);
   }
 };
 
@@ -60,5 +114,5 @@ const sendVerificationEmail = async (email, token, firstName) => {
 module.exports = {
   sendEmail,
   sendVerificationEmail,
-  transporter
+  getTransporter
 };

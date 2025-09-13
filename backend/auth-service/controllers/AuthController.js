@@ -23,7 +23,7 @@ class AuthController {
       const passwordHash = await auth.hashPassword(password);
 
       // Generate verification token
-      const verificationToken = crypto.randomBytes(32).toString('hex');
+      const verificationToken = auth.generateVerificationToken();
 
       // Create user with verification token
       const user = await User.create({
@@ -40,7 +40,7 @@ class AuthController {
       try {
         // Send verification email
         const { sendVerificationEmail } = require('../../shared/smtpService');
-        await sendVerificationEmail(user.email, verificationToken, user.first_name);
+        await sendVerificationEmail(user.email, verificationToken, user.firstName);
         serviceLogger.info('Verification email sent', { userId: user.id, email: user.email });
       } catch (emailError) {
         serviceLogger.error('Failed to send verification email', {
@@ -48,7 +48,8 @@ class AuthController {
           error: emailError.message,
           stack: emailError.stack
         });
-        // Don't fail registration if email sending fails
+        // Don't fail registration if email sending fails - just log the error
+        serviceLogger.warn('Registration completed without email verification', { userId: user.id });
       }
       const tokenPayload = {
         id: user.id,
@@ -106,7 +107,7 @@ class AuthController {
         return recordFailedLogin(req, res, () => {
           res.status(401).json({
             success: false,
-            message: 'Invalid email or password'
+            message: 'Email is not registered. Please sign up first.'
           });
         });
       }
@@ -200,7 +201,7 @@ class AuthController {
 
       if (!token) {
         return res.status(400).json({
-          valid: false,
+          success: false,
           message: 'Token is required'
         });
       }
@@ -210,20 +211,25 @@ class AuthController {
       // Check if user still exists
       const user = await User.findById(decoded.id);
       if (!user) {
-        return res.json({ valid: false, message: 'User not found' });
+        return res.json({ 
+          success: false, 
+          message: 'User not found' 
+        });
       }
 
       res.json({
-        valid: true,
-        user: {
-          id: user.id,
-          email: user.email,
-          role: user.role
+        success: true,
+        data: {
+          user: {
+            id: user.id,
+            email: user.email,
+            role: user.role
+          }
         }
       });
     } catch (error) {
       res.json({
-        valid: false,
+        success: false,
         message: 'Invalid token'
       });
     }
@@ -317,12 +323,29 @@ class AuthController {
       });
 
       // Send reset email
-      const resetLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
+      const resetLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password.html?token=${resetToken}`;
+      
+      const emailHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #4ecdc4;">Password Reset Request</h2>
+          <p>Hello,</p>
+          <p>You have requested to reset your password for your Forex CMS account.</p>
+          <p>Please click the button below to reset your password. This link will expire in 1 hour.</p>
+          <div style="margin: 25px 0; text-align: center;">
+            <a href="${resetLink}" style="background-color: #4ecdc4; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block;">Reset Password</a>
+          </div>
+          <p>If the button doesn't work, copy and paste this link into your browser:</p>
+          <p style="word-break: break-all;"><a href="${resetLink}">${resetLink}</a></p>
+          <p>If you didn't request this password reset, please ignore this email.</p>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+          <p style="color: #666; font-size: 12px;">This is an automated email from Forex CMS. Please do not reply to this email.</p>
+        </div>
+      `;
 
       await require('../../shared/smtpService').sendEmail(
         user.email,
-        'Password Reset Request',
-        `Please click the following link to reset your password: <a href="${resetLink}">Reset Password</a>`
+        'Password Reset Request - Forex CMS',
+        emailHtml
       );
 
       serviceLogger.info('Password reset email sent', { userId: user.id });

@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Container, Row, Col, Card, Form, Button, Alert, Spinner } from 'react-bootstrap';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { loginUser, clearError } from '../store/slices/authSlice';
-import { FaEnvelope, FaLock, FaCreditCard } from 'react-icons/fa';
+import { FaEnvelope, FaLock, FaCreditCard, FaEye, FaEyeSlash } from 'react-icons/fa';
+import { validateField, validateForm } from '../utils/validation';
+import { useToast } from '../components/ToastNotification';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -11,23 +13,41 @@ const Login = () => {
     password: '',
   });
   const [validated, setValidated] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isLoading, error, isAuthenticated } = useSelector((state) => state.auth);
+  const location = useLocation();
+  const { isLoading, isAuthenticated } = useSelector((state) => state.auth);
+  const { showSuccess, showError, ToastManager } = useToast();
+
+  // Get registration success message from navigation state
+  const registrationMessage = location.state?.message;
+  const registrationEmail = location.state?.email;
 
   useEffect(() => {
-    console.log('Login component - Auth state:', { isAuthenticated, isLoading, error });
+    // Only redirect when user becomes authenticated
     if (isAuthenticated) {
       console.log('User is authenticated, redirecting to dashboard');
       navigate('/dashboard', { replace: true });
     }
-  }, [isAuthenticated, navigate, isLoading, error]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, navigate]);
 
   useEffect(() => {
     // Clear error when component mounts
     dispatch(clearError());
-  }, [dispatch]);
+    
+    // Pre-fill email if coming from registration
+    if (registrationEmail) {
+      setFormData(prev => ({
+        ...prev,
+        email: registrationEmail
+      }));
+    }
+  }, [dispatch, registrationEmail]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -35,19 +55,33 @@ const Login = () => {
       ...prev,
       [name]: value
     }));
+
+    // Real-time validation
+    if (validated) {
+      const fieldName = name === 'password' ? 'loginPassword' : name;
+      const validation = validateField(fieldName, value, formData);
+      setFieldErrors(prev => ({
+        ...prev,
+        [name]: validation.isValid ? '' : validation.message
+      }));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const form = e.currentTarget;
+    setValidated(true);
+    setIsSubmitting(true);
 
-    if (form.checkValidity() === false) {
-      e.stopPropagation();
-      setValidated(true);
+    // Validate form
+    const validation = validateForm(formData, true); // true for login form
+    setFieldErrors(validation.errors);
+
+    if (!validation.isValid) {
+      setIsSubmitting(false);
+      showError('Validation Error', 'Please fix the errors below and try again');
       return;
     }
 
-    setValidated(true);
     try {
       console.log('Dispatching login action with:', formData);
       const result = await dispatch(loginUser(formData));
@@ -55,17 +89,33 @@ const Login = () => {
 
       if (result.type === 'auth/login/fulfilled') {
         console.log('Login successful, navigating to dashboard');
+        showSuccess('Login Successful!', 'Welcome back to Forex CMS');
         navigate('/dashboard', { replace: true });
       } else if (result.type === 'auth/login/rejected') {
         console.error('Login rejected:', result.payload);
+        const errorMessage = result.payload || 'Invalid email or password';
+        
+        // Show specific error message for unregistered email
+        if (errorMessage.toLowerCase().includes('email is not registered')) {
+          showError('Email Not Found', 'This email is not registered. Please sign up first or check your email address.');
+        } else if (errorMessage.toLowerCase().includes('invalid email or password')) {
+          showError('Login Failed', 'Invalid email or password. Please check your credentials and try again.');
+        } else {
+          showError('Login Failed', errorMessage);
+        }
       }
     } catch (error) {
       console.error('Login error:', error);
+      showError('Login Error', 'An unexpected error occurred. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <Container fluid className="vh-100 bg-light">
+    <>
+      <ToastManager />
+      <Container fluid className="vh-100 bg-light">
       <Row className="h-100 justify-content-center align-items-center">
         <Col md={6} lg={4}>
           <Card className="shadow">
@@ -86,9 +136,9 @@ const Login = () => {
                 <p className="text-muted">Sign in to your account</p>
               </div>
 
-              {error && (
-                <Alert variant="danger" dismissible onClose={() => dispatch(clearError())}>
-                  {error}
+              {registrationMessage && (
+                <Alert variant="success" dismissible>
+                  {registrationMessage}
                 </Alert>
               )}
 
@@ -105,10 +155,11 @@ const Login = () => {
                     onChange={handleChange}
                     placeholder="Enter your email"
                     required
-                    disabled={isLoading}
+                    disabled={isLoading || isSubmitting}
+                    isInvalid={fieldErrors.email}
                   />
                   <Form.Control.Feedback type="invalid">
-                    Please provide a valid email address.
+                    {fieldErrors.email || 'Please provide a valid email address.'}
                   </Form.Control.Feedback>
                 </Form.Group>
 
@@ -117,17 +168,29 @@ const Login = () => {
                     <FaLock className="me-2" />
                     Password
                   </Form.Label>
-                  <Form.Control
-                    type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    placeholder="Enter your password"
-                    required
-                    disabled={isLoading}
-                  />
+                  <div className="position-relative">
+                    <Form.Control
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      placeholder="Enter your password"
+                      required
+                      disabled={isLoading || isSubmitting}
+                      isInvalid={fieldErrors.password}
+                    />
+                    <Button
+                      variant="link"
+                      className="position-absolute end-0 top-50 translate-middle-y border-0 bg-transparent"
+                      style={{ zIndex: 10, padding: '0.375rem 0.75rem' }}
+                      onClick={() => setShowPassword(!showPassword)}
+                      disabled={isLoading || isSubmitting}
+                    >
+                      {showPassword ? <FaEyeSlash /> : <FaEye />}
+                    </Button>
+                  </div>
                   <Form.Control.Feedback type="invalid">
-                    Password is required.
+                    {fieldErrors.password || 'Password is required.'}
                   </Form.Control.Feedback>
                   <div className="text-end mt-2">
                     <Link
@@ -145,7 +208,7 @@ const Login = () => {
                 <Button
                   type="submit"
                   className="w-100 mb-3"
-                  disabled={isLoading}
+                  disabled={isLoading || isSubmitting}
                   size="lg"
                   style={{
                     backgroundColor: '#4ecdc4',
@@ -156,15 +219,19 @@ const Login = () => {
                     transition: 'all 0.3s ease'
                   }}
                   onMouseEnter={(e) => {
-                    e.target.style.backgroundColor = '#44a08d';
-                    e.target.style.borderColor = '#44a08d';
+                    if (!isLoading && !isSubmitting) {
+                      e.target.style.backgroundColor = '#44a08d';
+                      e.target.style.borderColor = '#44a08d';
+                    }
                   }}
                   onMouseLeave={(e) => {
-                    e.target.style.backgroundColor = '#4ecdc4';
-                    e.target.style.borderColor = '#4ecdc4';
+                    if (!isLoading && !isSubmitting) {
+                      e.target.style.backgroundColor = '#4ecdc4';
+                      e.target.style.borderColor = '#4ecdc4';
+                    }
                   }}
                 >
-                  {isLoading ? (
+                  {isLoading || isSubmitting ? (
                     <>
                       <Spinner
                         as="span"
@@ -201,6 +268,7 @@ const Login = () => {
         </Col>
       </Row>
     </Container>
+    </>
   );
 };
 

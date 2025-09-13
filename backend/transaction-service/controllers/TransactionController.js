@@ -49,7 +49,7 @@ class TransactionController {
 
       // Update card balance using the existing card instance
       // Determine operation based on transaction type
-      const operation = ['DEPOSIT', 'LOAD'].includes(transactionType) ? 'ADD' : 'SUBTRACT';
+      const operation = ['DEPOSIT'].includes(transactionType) ? 'ADD' : 'SUBTRACT';
       await card.updateBalance(currencyId, parseFloat(amount), operation);
 
       serviceLogger.info('Transaction created successfully', { 

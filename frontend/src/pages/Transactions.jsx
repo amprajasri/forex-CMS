@@ -88,7 +88,6 @@ const Transactions = () => {
   const getTransactionTypeVariant = (type) => {
     switch (type) {
       case 'CREDIT':
-      case 'LOAD':
         return 'success';
       case 'DEBIT':
       case 'WITHDRAWAL':
@@ -160,7 +159,6 @@ const Transactions = () => {
                         <option value="">All Types</option>
                         <option value="DEBIT">Debit</option>
                         <option value="CREDIT">Credit</option>
-                        <option value="LOAD">Load</option>
                         <option value="WITHDRAWAL">Withdrawal</option>
                       </Form.Select>
                     </Form.Group>
@@ -364,7 +362,6 @@ const Transactions = () => {
                   >
                     <option value="DEBIT">Debit</option>
                     <option value="CREDIT">Credit</option>
-                    <option value="LOAD">Load</option>
                     <option value="WITHDRAWAL">Withdrawal</option>
                   </Form.Select>
                 </Form.Group>

@@ -1,20 +1,43 @@
-import { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { Form, Button, Alert, Container, Card } from 'react-bootstrap';
 import { Lock, ArrowLeft } from 'react-bootstrap-icons';
 import './ResetPasswordPage.css';
 
 function ResetPasswordPage() {
-    const { token } = useParams();
+    console.log('ResetPasswordPage component loaded');
+    const [searchParams] = useSearchParams();
     const navigate = useNavigate();
+    const [token, setToken] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [message, setMessage] = useState({ text: '', variant: 'danger' });
     const [isLoading, setIsLoading] = useState(false);
 
+    useEffect(() => {
+        console.log('ResetPasswordPage - URL search params:', searchParams.toString());
+        const tokenFromUrl = searchParams.get('token');
+        console.log('ResetPasswordPage - Token from URL:', tokenFromUrl);
+        if (tokenFromUrl) {
+            setToken(tokenFromUrl);
+            console.log('ResetPasswordPage - Token set successfully');
+        } else {
+            console.log('ResetPasswordPage - No token found in URL');
+            setMessage({ 
+                text: 'Invalid or missing reset token. Please request a new password reset.', 
+                variant: 'danger' 
+            });
+        }
+    }, [searchParams]);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setMessage({ text: '', variant: 'danger' });
+
+        if (!token) {
+            setMessage({ text: 'Invalid or missing reset token. Please request a new password reset.', variant: 'danger' });
+            return;
+        }
 
         if (newPassword.length < 8) {
             setMessage({ text: 'Password must be at least 8 characters long', variant: 'danger' });
@@ -92,6 +115,7 @@ function ResetPasswordPage() {
                                 required
                                 minLength={8}
                                 autoComplete="new-password"
+                                disabled={!token || isLoading}
                             />
                         </Form.Group>
 
@@ -105,6 +129,7 @@ function ResetPasswordPage() {
                                 required
                                 minLength={8}
                                 autoComplete="new-password"
+                                disabled={!token || isLoading}
                             />
                         </Form.Group>
 
@@ -112,7 +137,7 @@ function ResetPasswordPage() {
                             variant="primary"
                             type="submit"
                             className="w-100 mb-3"
-                            disabled={isLoading}
+                            disabled={!token || isLoading}
                         >
                             {isLoading ? 'Resetting Password...' : 'Reset Password'}
                         </Button>

@@ -1,7 +1,7 @@
 const { Pool } = require('pg');
 
 const pool = new Pool({
-  connectionString: 'postgresql://neondb_owner:npg_pIX5nUyB8OFZ@ep-solitary-cell-a1ayd4m8-pooler.ap-southeast-1.aws.neon.tech/ForexCard?sslmode=require&channel_binding=require'
+  connectionString: 'postgresql://neondb_owner:npg_pQuJvk3jUl1q@ep-proud-rice-adakm7aa-pooler.c-2.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require'
 });
 
 async function checkUsers() {

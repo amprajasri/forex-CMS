@@ -30,24 +30,9 @@ const Dashboard = () => {
     cardNumber: '',
     bankName: '',
     expiryDate: '',
-    currency: 'USD',
     dailyLimit: 10000,
     monthlyLimit: 100000
   });
-
-  // Available currencies
-  const availableCurrencies = [
-    { code: 'USD', name: 'US Dollar', symbol: '$' },
-    { code: 'EUR', name: 'Euro', symbol: '€' },
-    { code: 'GBP', name: 'British Pound', symbol: '£' },
-    { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
-    { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
-    { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$' },
-    { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
-    { code: 'JPY', name: 'Japanese Yen', symbol: '¥' },
-    { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
-    { code: 'AED', name: 'UAE Dirham', symbol: 'AED' }
-  ];
 
   useEffect(() => {
     dispatch(fetchExchangeRates());
@@ -61,8 +46,19 @@ const Dashboard = () => {
       setCards(response.data.data.cards || []);
       setError(null);
     } catch (err) {
-      setError('Failed to load cards');
       console.error('Error fetching cards:', err);
+      
+      // Handle specific error types
+      if (err.response?.status === 403) {
+        setError('Database connection issue. Please try again later or contact support.');
+      } else if (err.response?.status === 500) {
+        setError('Server error. Database may be temporarily unavailable.');
+      } else {
+        setError('Failed to load cards. Please check your connection.');
+      }
+      
+      // Set empty cards array so UI doesn't break
+      setCards([]);
     } finally {
       setIsLoadingCards(false);
     }
@@ -95,7 +91,6 @@ const Dashboard = () => {
         cardNumber: '',
         bankName: '',
         expiryDate: '',
-        currency: 'USD',
         dailyLimit: 10000,
         monthlyLimit: 100000
       });
@@ -263,15 +258,34 @@ const Dashboard = () => {
                   <div className="text-primary">
                     <FaWallet size={64} className="mb-3" />
                   </div>
-                  <h4 className="mt-3 fw-bold">No Cards Yet</h4>
-                  <p className="text-muted mb-4">Get started by adding your first forex card</p>
-                  <Button
-                    onClick={() => setShowAddCardModal(true)}
-                    className="btn-primary"
-                  >
-                    <FaPlus className="me-2" />
-                    Add Your First Card
-                  </Button>
+                  {error ? (
+                    <>
+                      <h4 className="mt-3 fw-bold">Service Temporarily Unavailable</h4>
+                      <p className="text-muted mb-4">
+                        We're experiencing database connectivity issues. Please try refreshing the page or check back later.
+                      </p>
+                      <Button
+                        onClick={fetchUserCards}
+                        variant="outline-primary"
+                        disabled={isLoadingCards}
+                      >
+                        <FaSync className={`me-2 ${isLoadingCards ? 'fa-spin' : ''}`} />
+                        Try Again
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <h4 className="mt-3 fw-bold">No Cards Yet</h4>
+                      <p className="text-muted mb-4">Get started by adding your first forex card</p>
+                      <Button
+                        onClick={() => setShowAddCardModal(true)}
+                        className="btn-primary"
+                      >
+                        <FaPlus className="me-2" />
+                        Add Your First Card
+                      </Button>
+                    </>
+                  )}
                 </Card.Body>
               </Card>
             </Col>
@@ -371,23 +385,6 @@ const Dashboard = () => {
                     required
                     className="py-2 rounded-lg"
                   />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label className="fw-semibold">Default Currency</Form.Label>
-                  <Form.Select
-                    value={newCard.currency}
-                    onChange={(e) => setNewCard({ ...newCard, currency: e.target.value })}
-                    required
-                    className="py-2 rounded-lg"
-                  >
-                    {availableCurrencies.map((currency) => (
-                      <option key={currency.code} value={currency.code}>
-                        {currency.code} - {currency.name} ({currency.symbol})
-                      </option>
-                    ))}
-                  </Form.Select>
                 </Form.Group>
               </Col>
             </Row>

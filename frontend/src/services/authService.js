@@ -49,13 +49,27 @@ api.interceptors.response.use(
         } catch (refreshError) {
           localStorage.removeItem('token');
           localStorage.removeItem('refreshToken');
-          window.location.href = '/login';
+          
+          // Don't redirect if user is on public pages
+          const currentPath = window.location.pathname;
+          const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password'];
+          
+          if (!publicPaths.includes(currentPath)) {
+            window.location.href = '/login';
+          }
           return Promise.reject(refreshError);
         }
       } else {
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
-        window.location.href = '/login';
+        
+        // Don't redirect if user is on public pages
+        const currentPath = window.location.pathname;
+        const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password'];
+        
+        if (!publicPaths.includes(currentPath)) {
+          window.location.href = '/login';
+        }
       }
     }
     

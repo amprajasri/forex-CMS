@@ -42,8 +42,19 @@ function ForgotPasswordPage() {
             });
 
         } catch (error) {
+            console.error('Password reset error:', error);
+            let errorMessage = 'An error occurred while processing your request';
+            
+            if (error.message.includes('Failed to send email')) {
+                errorMessage = 'Email service is currently unavailable. Please contact support or try again later.';
+            } else if (error.message.includes('User not found')) {
+                errorMessage = 'If an account with that email exists, we have sent a password reset link. Please check your email.';
+            } else if (error.message) {
+                errorMessage = error.message;
+            }
+            
             setMessage({
-                text: error.message || 'An error occurred while processing your request',
+                text: errorMessage,
                 variant: 'danger'
             });
         } finally {

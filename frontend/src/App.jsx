@@ -10,6 +10,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import Dashboard from './pages/Dashboard_Simple';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
@@ -28,21 +29,31 @@ import './App.css';
 function App() {
   const dispatch = useDispatch();
   const { isAuthenticated, isLoading } = useSelector((state) => state.auth);
+  const isResetPasswordPage = window.location.pathname === '/reset-password';
+
+  // Always call useEffect, but conditionally dispatch
+  useEffect(() => {
+    if (!isResetPasswordPage) {
+      dispatch(checkAuthStatus());
+    }
+  }, [dispatch, isResetPasswordPage]);
 
   useEffect(() => {
-    dispatch(checkAuthStatus());
-  }, [dispatch]);
-
-  useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !isResetPasswordPage) {
       dispatch(getUnreadCount());
     }
-  }, [dispatch, isAuthenticated]);
+  }, [dispatch, isAuthenticated, isResetPasswordPage]);
 
-  // Debug logging
-  useEffect(() => {
-    console.log('Auth state changed:', { isAuthenticated, isLoading });
-  }, [isAuthenticated, isLoading]);
+  // Early return for reset password page - completely bypass all auth logic
+  if (isResetPasswordPage) {
+    return (
+      <div className="App">
+        <main>
+          <ResetPasswordPage />
+        </main>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -60,22 +71,25 @@ function App() {
         {isAuthenticated && <Navigation />}
         <main className={isAuthenticated ? 'py-4' : ''}>
           <Routes>
-            {/* Test Route - Direct dashboard access */}
-            <Route path="/dashboard" element={<Dashboard />} />
-
+            {/* Reset Password - No auth checks */}
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            
             {/* Public Routes */}
             <Route
               path="/login"
-              element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
+              element={!isAuthenticated ? <Login /> : <Navigate to="/dashboard" />}
             />
             <Route
               path="/register"
-              element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
+              element={!isAuthenticated ? <Register /> : <Navigate to="/dashboard" />}
             />
             <Route
               path="/forgot-password"
-              element={isAuthenticated ? <Navigate to="/dashboard" /> : <ForgotPasswordPage />}
+              element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/dashboard" />}
             />
+
+            {/* Dashboard Route */}
+            <Route path="/dashboard" element={<Dashboard />} />
 
             {/* Protected Routes */}
             <Route path="/" element={<ProtectedRoute />}>
@@ -87,11 +101,8 @@ function App() {
               <Route path="profile" element={<Profile />} />
             </Route>
 
-            {/* Catch all route */}
-            <Route
-              path="*"
-              element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} />}
-            />
+            {/* Catch all */}
+            <Route path="*" element={<Navigate to="/login" />} />
           </Routes>
         </main>
       </div>
