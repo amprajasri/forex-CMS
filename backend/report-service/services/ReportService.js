@@ -1,4 +1,4 @@
-const PDFDocument = require('pdfkit');
+const puppeteer = require('puppeteer');
 const fs = require('fs');
 const fsPromises = require('fs').promises;
 const path = require('path');
@@ -100,49 +100,41 @@ class ReportService {
     return Array.from({ length: count }, (_, i) => colors[i % colors.length]);
   }
 
-  // PDF Report Generation
+  // PDF Report Generation using Puppeteer
   async generatePDFReport(userId, reportType, data, options = {}) {
     try {
       // Ensure directories exist
       await this.ensureDirectories();
-      
-      const doc = new PDFDocument({ margin: 50 });
+
       const fileName = `${reportType}-report-${userId}-${Date.now()}.pdf`;
       const filePath = path.join(this.generatedDir, fileName);
 
-      // Create write stream
-      const stream = fs.createWriteStream(filePath);
-      doc.pipe(stream);
+      // Generate HTML content
+      const htmlContent = this.generateReportHTML(reportType, data, options);
 
-      // Add header
-      await this.addReportHeader(doc, reportType, options);
-
-      // Add content based on report type
-      switch (reportType) {
-        case 'weekly':
-          await this.addWeeklyReportContent(doc, data);
-          break;
-        case 'monthly':
-          await this.addMonthlyReportContent(doc, data);
-          break;
-        case 'user-profile':
-          await this.addUserProfileContent(doc, data);
-          break;
-        default:
-          await this.addGenericReportContent(doc, data);
-      }
-
-      // Add footer
-      this.addReportFooter(doc);
-
-      // Finalize the PDF
-      doc.end();
-
-      // Wait for stream to finish
-      await new Promise((resolve, reject) => {
-        stream.on('finish', resolve);
-        stream.on('error', reject);
+      // Launch Puppeteer and generate PDF
+      const browser = await puppeteer.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox']
       });
+
+      const page = await browser.newPage();
+
+      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+
+      await page.pdf({
+        path: filePath,
+        format: 'A4',
+        margin: {
+          top: '1cm',
+          right: '1cm',
+          bottom: '1cm',
+          left: '1cm'
+        },
+        printBackground: true
+      });
+
+      await browser.close();
 
       logger.info(`PDF report generated: ${fileName}`);
       return { fileName, filePath };
@@ -151,6 +143,234 @@ class ReportService {
       logger.error('Error generating PDF report:', error);
       throw error;
     }
+  }
+
+  // Generate HTML content for reports
+  generateReportHTML(reportType, data, options = {}) {
+    const reportTitle = this.getReportTitle(reportType);
+    const timestamp = moment().format('MMMM DD, YYYY [at] HH:mm');
+    const dateRange = options.startDate && options.endDate ?
+      `Period: ${moment(options.startDate).format('MMM DD, YYYY')} - ${moment(options.endDate).format('MMM DD, YYYY')}` : '';
+
+    let content = '';
+
+    // Add content based on report type
+    switch (reportType) {
+      case 'weekly':
+        content = this.generateWeeklyReportHTML(data);
+        break;
+      case 'monthly':
+        content = this.generateMonthlyReportHTML(data);
+        break;
+      case 'user-profile':
+        content = this.generateUserProfileReportHTML(data);
+        break;
+      default:
+        content = this.generateGenericReportHTML(data);
+    }
+
+    return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${reportTitle}</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            color: #2C3E50;
+            background-color: #ffffff;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #ECF0F1;
+            padding-bottom: 20px;
+          }
+          .header h1 {
+            color: #2C3E50;
+            font-size: 32px;
+            margin: 0;
+          }
+          .header h2 {
+            color: #7F8C8D;
+            font-size: 20px;
+            font-weight: normal;
+            margin: 10px 0;
+          }
+          .header .meta {
+            color: #95A5A6;
+            font-size: 14px;
+            margin-top: 10px;
+          }
+          .section {
+            margin-bottom: 30px;
+          }
+          .section h3 {
+            color: #2C3E50;
+            font-size: 18px;
+            border-bottom: 1px solid #ECF0F1;
+            padding-bottom: 5px;
+          }
+          .data-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #F8F9FA;
+          }
+          .data-row:last-child {
+            border-bottom: none;
+          }
+          .label {
+            font-weight: bold;
+            color: #34495E;
+            min-width: 150px;
+          }
+          .value {
+            color: #2C3E50;
+            text-align: right;
+            flex: 1;
+          }
+          .footer {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            font-size: 10px;
+            color: #95A5A6;
+            text-align: center;
+          }
+          pre {
+            background-color: #F8F9FA;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>Forex CMS Report</h1>
+          <h2>${reportTitle}</h2>
+          ${dateRange ? `<div class="meta">${dateRange}</div>` : ''}
+          <div class="meta">Generated on: ${timestamp}</div>
+        </div>
+
+        ${content}
+
+        <div class="footer">
+          Forex CMS - Confidential Report | Page 1
+        </div>
+      </body>
+      </html>
+    `;
+  }
+
+  generateWeeklyReportHTML(data) {
+    const summary = data?.data || data || {};
+    const items = [
+      { label: 'Total Transactions', value: summary.total_transactions || 0 },
+      { label: 'Total Deposits', value: `$${parseFloat(summary.total_deposits || 0).toFixed(2)}` },
+      { label: 'Total Withdrawals', value: `$${parseFloat(summary.total_withdrawals || 0).toFixed(2)}` },
+      { label: 'Total Exchanges', value: `$${parseFloat(summary.total_exchanges || 0).toFixed(2)}` },
+      { label: 'Total Transfers', value: summary.total_transfers || 0 }
+    ];
+
+    return `
+      <div class="section">
+        <h3>Weekly Summary</h3>
+        ${items.map(item => `
+          <div class="data-row">
+            <span class="label">${item.label}:</span>
+            <span class="value">${item.value}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  generateMonthlyReportHTML(data) {
+    const summary = data?.data || data || {};
+    let html = `
+      <div class="section">
+        <h3>Monthly Summary</h3>
+        <div class="data-row">
+          <span class="label">Total Transactions:</span>
+          <span class="value">${summary.total_transactions || 0}</span>
+        </div>
+        <div class="data-row">
+          <span class="label">Total Deposits:</span>
+          <span class="value">$${parseFloat(summary.total_deposits || 0).toFixed(2)}</span>
+        </div>
+        <div class="data-row">
+          <span class="label">Total Withdrawals:</span>
+          <span class="value">$${parseFloat(summary.total_withdrawals || 0).toFixed(2)}</span>
+        </div>
+        <div class="data-row">
+          <span class="label">Total Exchanges:</span>
+          <span class="value">$${parseFloat(summary.total_exchanges || 0).toFixed(2)}</span>
+        </div>
+        <div class="data-row">
+          <span class="label">Total Transfers:</span>
+          <span class="value">${summary.total_transfers || 0}</span>
+        </div>
+      </div>
+    `;
+
+    if (summary.currency_breakdown && summary.currency_breakdown.length > 0) {
+      html += `
+        <div class="section">
+          <h3>Currency Balances</h3>
+          ${summary.currency_breakdown.map(curr => `
+            <div class="data-row">
+              <span class="label">${curr.currency}:</span>
+              <span class="value">${parseFloat(curr.balance || 0).toFixed(2)}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    return html;
+  }
+
+  generateUserProfileReportHTML(data) {
+    const profile = data?.data || data || {};
+    const items = [
+      { label: 'Name', value: `${profile.first_name || 'N/A'} ${profile.last_name || ''}` },
+      { label: 'Email', value: profile.email || 'N/A' },
+      { label: 'Member Since', value: profile.member_since ? moment(profile.member_since).format('MMMM DD, YYYY') : 'N/A' },
+      { label: 'Total Cards', value: profile.total_cards || 0 },
+      { label: 'Currencies Used', value: profile.currencies_used || 0 },
+      { label: 'Total Balance', value: `$${parseFloat(profile.total_balance || 0).toFixed(2)}` },
+      { label: 'Total Transactions', value: profile.total_transactions || 0 },
+      { label: 'Last Transaction', value: profile.last_transaction_date ? moment(profile.last_transaction_date).format('MMMM DD, YYYY') : 'None' }
+    ];
+
+    return `
+      <div class="section">
+        <h3>Profile Information</h3>
+        ${items.map(item => `
+          <div class="data-row">
+            <span class="label">${item.label}:</span>
+            <span class="value">${item.value}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  generateGenericReportHTML(data) {
+    return `
+      <div class="section">
+        <h3>Report Data</h3>
+        <pre>${JSON.stringify(data, null, 2)}</pre>
+      </div>
+    `;
   }
 
   async addReportHeader(doc, reportType, options) {

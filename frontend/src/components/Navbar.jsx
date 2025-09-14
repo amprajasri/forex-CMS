@@ -4,6 +4,7 @@ import { LinkContainer } from 'react-router-bootstrap';
 import { useDispatch, useSelector } from 'react-redux';
 import { logoutUser } from '../store/slices/authSlice';
 import { FaUser, FaSignOutAlt, FaCreditCard, FaChartLine, FaHome, FaFileAlt } from 'react-icons/fa';
+import logo from '../WhatsApp_Image_2025-09-14_at_02.44.03_51162fea-removebg-preview.png';
 
 const Navbar = () => {
   const dispatch = useDispatch();
@@ -29,20 +30,17 @@ const Navbar = () => {
       <Container style={{ maxWidth: '95%' }}>
         <LinkContainer to="/dashboard">
           <BootstrapNavbar.Brand className="d-flex align-items-center">
-            <div
-              className="me-2 d-flex align-items-center justify-content-center"
+            {/* Logo added here */}
+            <img
+              src={logo}
+              alt="Forex CMS Logo"
               style={{
-                width: '40px',
-                height: '40px',
-                backgroundColor: '#4ecdc4',
-                borderRadius: '50%',
-                transition: 'transform 0.3s ease'
+                height: '60px',
+                marginRight: '15px',
+                objectFit: 'contain',
+                filter: 'brightness(1.1)'
               }}
-              onMouseEnter={(e) => e.target.style.transform = 'scale(1.1)'}
-              onMouseLeave={(e) => e.target.style.transform = 'scale(1)'}
-            >
-              <FaCreditCard className="text-white" size={20} />
-            </div>
+            />
             <span className="fw-bold text-dark" style={{ fontSize: '1.3rem' }}>Forex CMS</span>
           </BootstrapNavbar.Brand>
         </LinkContainer>

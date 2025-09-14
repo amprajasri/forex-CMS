@@ -31,7 +31,7 @@ serviceLogger.info('Email scheduler initialized');
 // Security middleware
 app.use(middleware.helmet);
 app.use(middleware.cors);
-app.use('/api', middleware.apiRateLimiter);
+// Removed rate limiter for report service to allow more requests
 
 // Body parsing middleware
 app.use(express.json({ limit: '10mb' }));

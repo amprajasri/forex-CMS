@@ -309,22 +309,21 @@ class ReportController {
       const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
       const { type = 'monthly', period, year, month } = req.body;
 
-      let reportData;
       let filename;
 
       switch (type) {
         case 'weekly':
-          reportData = await ReportModel.getWeeklyReport(userId, period);
           filename = `weekly-report-${userId}-${Date.now()}.pdf`;
           break;
 
         case 'monthly':
-          reportData = await ReportModel.getMonthlyReport(userId, year, month);
-          filename = `monthly-report-${userId}-${year}-${month}.pdf`;
+          // Use current year/month if not provided
+          const currentYear = year || new Date().getFullYear();
+          const currentMonth = month || new Date().getMonth() + 1; // JS months are 0-based
+          filename = `monthly-report-${userId}-${currentYear}-${currentMonth}.pdf`;
           break;
 
         case 'custom':
-          reportData = await ReportModel.getCustomReport(userId, period);
           filename = `custom-report-${userId}-${Date.now()}.pdf`;
           break;
 
@@ -335,12 +334,12 @@ class ReportController {
           });
       }
 
-      // Generate PDF using a PDF library (you'll need to implement this)
-      const pdfBuffer = await generatePDFFromData(reportData, type);
+      // Generate PDF using Puppeteer service
+      const pdfResult = await reportService.generatePDFReport(userId, type, { period, year, month });
 
-      res.setHeader('Content-Type', 'text/plain'); // Changed from application/pdf since we're generating text
-      res.setHeader('Content-Disposition', `attachment; filename="${filename.replace('.pdf', '.txt')}"`);
-      res.send(pdfBuffer);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.sendFile(pdfResult.filePath);
 
     } catch (error) {
       logger.error('Error generating PDF report:', error);

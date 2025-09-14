@@ -6,12 +6,19 @@ import {
   Card,
   Button,
   Alert,
-  Spinner
+  Spinner,
+  Badge
 } from 'react-bootstrap';
 import {
   FaChartLine,
   FaFileAlt,
-  FaFilePdf
+  FaFilePdf,
+  FaDownload,
+  FaSync,
+  FaMoneyBillWave,
+  FaCoins,
+  FaExchangeAlt,
+  FaCreditCard
 } from 'react-icons/fa';
 import {
   Chart as ChartJS,
@@ -124,11 +131,6 @@ const Reports = () => {
     loadReportData();
   };
 
-  const toggleAutoRefresh = () => {
-    setAutoRefresh(prev => !prev);
-    toast.info(autoRefresh ? 'Auto-refresh disabled' : 'Auto-refresh enabled');
-  };
-
   // Chart data formatting functions
   const getTransactionTrendsData = () => {
     if (!transactionTrends || !Array.isArray(transactionTrends) || transactionTrends.length === 0) return null;
@@ -145,21 +147,24 @@ const Reports = () => {
           data: transactionTrends.map(item => parseFloat(item.deposits || 0)),
           borderColor: 'rgb(75, 192, 192)',
           backgroundColor: 'rgba(75, 192, 192, 0.2)',
-          tension: 0.1
+          tension: 0.1,
+          fill: true
         },
         {
           label: 'Withdrawals',
           data: transactionTrends.map(item => parseFloat(item.withdrawals || 0)),
           borderColor: 'rgb(255, 99, 132)',
           backgroundColor: 'rgba(255, 99, 132, 0.2)',
-          tension: 0.1
+          tension: 0.1,
+          fill: true
         },
         {
           label: 'Exchanges',
           data: transactionTrends.map(item => parseFloat(item.exchanges || 0)),
           borderColor: 'rgb(54, 162, 235)',
           backgroundColor: 'rgba(54, 162, 235, 0.2)',
-          tension: 0.1
+          tension: 0.1,
+          fill: true
         }
       ]
     };
@@ -169,8 +174,8 @@ const Reports = () => {
     if (!currencyDistribution || !Array.isArray(currencyDistribution) || currencyDistribution.length === 0) return null;
     
     const colors = [
-      '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
-      '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+      '#4ecdc4', '#45b7d1', '#4ecdc4', '#96ceb4', 
+      '#feca57', '#ff9ff3', '#54a0ff', '#5f27cd'
     ];
     
     return {
@@ -178,7 +183,9 @@ const Reports = () => {
       datasets: [{
         data: currencyDistribution.map(item => parseFloat(item.total_balance || item.balance || 0)),
         backgroundColor: colors.slice(0, currencyDistribution.length),
-        borderWidth: 1
+        borderWidth: 0,
+        borderRadius: 6,
+        hoverOffset: 12
       }]
     };
   };
@@ -186,14 +193,26 @@ const Reports = () => {
   const getSpendingAnalysisData = () => {
     if (!spendingAnalysis || !Array.isArray(spendingAnalysis) || spendingAnalysis.length === 0) return null;
     
+    const colors = [
+      'rgba(78, 205, 196, 0.8)',
+      'rgba(69, 183, 209, 0.8)',
+      'rgba(150, 206, 180, 0.8)',
+      'rgba(254, 202, 87, 0.8)',
+      'rgba(255, 159, 243, 0.8)',
+      'rgba(84, 160, 255, 0.8)',
+      'rgba(95, 39, 205, 0.8)'
+    ];
+    
     return {
       labels: spendingAnalysis.map(item => item.category || item.type || 'Unknown'),
       datasets: [{
         label: 'Amount Spent',
         data: spendingAnalysis.map(item => parseFloat(item.total_amount || item.amount || 0)),
-        backgroundColor: 'rgba(54, 162, 235, 0.6)',
-        borderColor: 'rgba(54, 162, 235, 1)',
-        borderWidth: 1
+        backgroundColor: colors.slice(0, spendingAnalysis.length),
+        borderColor: 'rgba(255, 255, 255, 0.8)',
+        borderWidth: 2,
+        borderRadius: 6,
+        hoverBackgroundColor: colors.map(color => color.replace('0.8', '1'))
       }]
     };
   };
@@ -217,119 +236,192 @@ const Reports = () => {
   if (isLoading && !dashboardData) {
     return (
       <Container className="d-flex justify-content-center align-items-center" style={{ height: '50vh' }}>
-        <Spinner animation="border" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </Spinner>
+        <div className="text-center">
+          <Spinner animation="border" variant="primary" role="status" style={{ width: '3rem', height: '3rem' }}>
+            <span className="visually-hidden">Loading...</span>
+          </Spinner>
+          <p className="mt-3 text-muted">Loading your financial reports...</p>
+        </div>
       </Container>
     );
   }
 
   return (
-    <Container fluid>
+    <Container fluid className="px-4">
+      {/* Header Section - Centered */}
       <Row className="mb-4">
-        <Col>
-          <div className="d-flex justify-content-between align-items-center">
-            <h2>
-              <FaChartLine className="me-2" />
-              Reports & Analytics
-            </h2>
-            <div className="d-flex gap-2 align-items-center">
-              {lastUpdated && (
-                <small className="text-muted me-3">
-                  Last updated: {lastUpdated.toLocaleTimeString()}
-                </small>
-              )}
-              <Button 
-                variant="outline-primary" 
-                size="sm"
-                onClick={toggleAutoRefresh}
-                className={autoRefresh ? 'active' : ''}
-              >
-                {autoRefresh ? '🔄 Auto-refresh ON' : '⏸️ Auto-refresh OFF'}
-              </Button>
-              <Button 
-                variant="primary" 
-                size="sm"
-                onClick={handleRefresh}
-                disabled={isLoading}
-              >
-                {isLoading ? <Spinner animation="border" size="sm" /> : '🔄 Refresh'}
-              </Button>
-            </div>
+        <Col className="text-center">
+          <h1 className="h3 mb-1 fw-bold text-gradient">
+            <FaChartLine className="me-2" />
+            Financial Reports & Analytics
+          </h1>
+          <p className="text-muted mb-3">Comprehensive insights into your forex transactions</p>
+          
+          <div className="d-flex justify-content-center align-items-center gap-3">
+            {lastUpdated && (
+              <Badge bg="light" text="dark" className="px-3 py-2">
+                <small>Last updated: {lastUpdated.toLocaleTimeString()}</small>
+              </Badge>
+            )}
+            <Button 
+              variant="outline-primary" 
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isLoading}
+              className="d-flex align-items-center"
+            >
+              {isLoading ? <Spinner animation="border" size="sm" className="me-1" /> : <FaSync className="me-1" />}
+              Refresh Data
+            </Button>
           </div>
         </Col>
       </Row>
 
       {error && (
-        <Row className="mb-3">
-          <Col>
-            <Alert variant="danger">{error}</Alert>
-          </Col>
-        </Row>
-      )}
-
-      {dashboardData && (
         <Row className="mb-4">
-          <Col md={3}>
-            <Card className="bg-primary text-white">
-              <Card.Body>
-                <h6>Total Transactions</h6>
-                <h3>{dashboardData.statistics?.totalTransactions || 0}</h3>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col md={3}>
-            <Card className="bg-success text-white">
-              <Card.Body>
-                <h6>Total Balance</h6>
-                <h3>${dashboardData.statistics?.totalBalance?.toFixed(2) || '0.00'}</h3>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col md={3}>
-            <Card className="bg-info text-white">
-              <Card.Body>
-                <h6>Active Currencies</h6>
-                <h3>{dashboardData.statistics?.activeCurrencies || 0}</h3>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col md={3}>
-            <Card className="bg-warning text-white">
-              <Card.Body>
-                <h6>Total Deposits</h6>
-                <h3>${dashboardData.statistics?.totalDeposits?.toFixed(2) || '0.00'}</h3>
-              </Card.Body>
-            </Card>
-          </Col>
-        </Row>
-      )}
-
-      <Row className="mb-4">
-        <Col lg={6}>
-          <Card>
-            <Card.Header>
-              <h5><FaFileAlt className="me-2" />Generate Reports</h5>
-            </Card.Header>
-            <Card.Body>
-              <div className="d-grid gap-2">
-                <Button 
-                  variant="outline-primary" 
-                  onClick={() => handleGeneratePDF('weekly')}
-                  disabled={isLoading}
-                >
-                  <FaFilePdf className="me-2" />
-                  Generate Weekly Report
-                </Button>
-                <Button 
-                  variant="outline-primary" 
-                  onClick={() => handleGeneratePDF('monthly')}
-                  disabled={isLoading}
-                >
-                  <FaFilePdf className="me-2" />
-                  Generate Monthly Report
+          <Col>
+            <Alert variant="danger" className="border-0 shadow-sm">
+              <Alert.Heading>Connection Error</Alert.Heading>
+              {error}
+              <div className="mt-2">
+                <Button variant="outline-danger" size="sm" onClick={handleRefresh}>
+                  Try Again
                 </Button>
               </div>
+            </Alert>
+          </Col>
+        </Row>
+      )}
+
+      {/* Dashboard Stats */}
+      {dashboardData && (
+        <Row className="mb-4">
+          <Col md={3} className="mb-3">
+            <Card className="border-0 shadow-sm h-100 stats-card">
+              <Card.Body className="p-3">
+                <div className="d-flex align-items-center">
+                  <div className="flex-grow-1">
+                    <p className="text-muted mb-0">Total Transactions</p>
+                    <h3 className="fw-bold mb-0 text-primary">
+                      {dashboardData.statistics?.totalTransactions?.toLocaleString() || 0}
+                    </h3>
+                  </div>
+                  <div className="bg-primary bg-opacity-10 p-3 rounded">
+                    <FaExchangeAlt size={20} className="text-primary" />
+                  </div>
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col md={3} className="mb-3">
+            <Card className="border-0 shadow-sm h-100 stats-card">
+              <Card.Body className="p-3">
+                <div className="d-flex align-items-center">
+                  <div className="flex-grow-1">
+                    <p className="text-muted mb-0">Total Balance</p>
+                    <h3 className="fw-bold mb-0 text-success">
+                      ${dashboardData.statistics?.totalBalance?.toFixed(2) || '0.00'}
+                    </h3>
+                  </div>
+                  <div className="bg-success bg-opacity-10 p-3 rounded">
+                    <FaMoneyBillWave size={20} className="text-success" />
+                  </div>
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col md={3} className="mb-3">
+            <Card className="border-0 shadow-sm h-100 stats-card">
+              <Card.Body className="p-3">
+                <div className="d-flex align-items-center">
+                  <div className="flex-grow-1">
+                    <p className="text-muted mb-0">Active Currencies</p>
+                    <h3 className="fw-bold mb-0 text-info">
+                      {dashboardData.statistics?.activeCurrencies?.toLocaleString() || 0}
+                    </h3>
+                  </div>
+                  <div className="bg-info bg-opacity-10 p-3 rounded">
+                    <FaCoins size={20} className="text-info" />
+                  </div>
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col md={3} className="mb-3">
+            <Card className="border-0 shadow-sm h-100 stats-card">
+              <Card.Body className="p-3">
+                <div className="d-flex align-items-center">
+                  <div className="flex-grow-1">
+                    <p className="text-muted mb-0">Total Deposits</p>
+                    <h3 className="fw-bold mb-0 text-warning">
+                      ${dashboardData.statistics?.totalDeposits?.toFixed(2) || '0.00'}
+                    </h3>
+                  </div>
+                  <div className="bg-warning bg-opacity-10 p-3 rounded">
+                    <FaCreditCard size={20} className="text-warning" />
+                  </div>
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
+      )}
+
+      {/* Report Generation - Full Width */}
+      <Row className="mb-4">
+        <Col>
+          <Card className="border-0 shadow-sm report-generation-card">
+            <Card.Header className="bg-transparent border-0">
+              <h5 className="fw-semibold text-center mb-0">
+                <FaDownload className="me-2 text-primary" />
+                Download Reports
+              </h5>
+            </Card.Header>
+            <Card.Body className="p-4">
+              <Row className="justify-content-center">
+                <Col md={4} className="mb-3">
+                  <Button 
+                    variant="outline-primary" 
+                    onClick={() => handleGeneratePDF('weekly')}
+                    disabled={isLoading}
+                    className="w-100 py-3 d-flex flex-column align-items-center justify-content-center report-btn"
+                  >
+                    <FaFilePdf className="mb-2" size={24} />
+                    <div className="text-center">
+                      <div className="fw-semibold">Weekly Report</div>
+                      <small className="text-muted">Last 7 days summary</small>
+                    </div>
+                  </Button>
+                </Col>
+                <Col md={4} className="mb-3">
+                  <Button 
+                    variant="outline-primary" 
+                    onClick={() => handleGeneratePDF('monthly')}
+                    disabled={isLoading}
+                    className="w-100 py-3 d-flex flex-column align-items-center justify-content-center report-btn"
+                  >
+                    <FaFilePdf className="mb-2" size={24} />
+                    <div className="text-center">
+                      <div className="fw-semibold">Monthly Report</div>
+                      <small className="text-muted">Complete monthly analysis</small>
+                    </div>
+                  </Button>
+                </Col>
+                <Col md={4} className="mb-3">
+                  <Button 
+                    variant="outline-primary" 
+                    onClick={() => handleGeneratePDF('comprehensive')}
+                    disabled={isLoading}
+                    className="w-100 py-3 d-flex flex-column align-items-center justify-content-center report-btn"
+                  >
+                    <FaDownload className="mb-2" size={24} />
+                    <div className="text-center">
+                      <div className="fw-semibold">Full Report</div>
+                      <small className="text-muted">All data in Excel format</small>
+                    </div>
+                  </Button>
+                </Col>
+              </Row>
             </Card.Body>
           </Card>
         </Col>
@@ -337,10 +429,13 @@ const Reports = () => {
 
       {/* Charts Section */}
       <Row className="mb-4">
-        <Col lg={8}>
-          <Card>
-            <Card.Header>
-              <h5><FaChartLine className="me-2" />Transaction Trends (Last 30 Days)</h5>
+        <Col lg={8} className="mb-4">
+          <Card className="border-0 shadow-sm chart-card">
+            <Card.Header className="bg-transparent border-0">
+              <h5 className="fw-semibold text-center">
+                <FaChartLine className="me-2 text-primary" />
+                Transaction Trends
+              </h5>
             </Card.Header>
             <Card.Body style={{ height: '400px' }}>
               {getTransactionTrendsData() ? (
@@ -352,36 +447,58 @@ const Reports = () => {
                     plugins: {
                       legend: {
                         position: 'top',
+                        labels: {
+                          usePointStyle: true,
+                          padding: 20
+                        }
                       },
                       title: {
                         display: true,
-                        text: 'Daily Transaction Activity'
+                        text: 'Daily Transaction Activity',
+                        font: {
+                          size: 16
+                        }
                       }
                     },
                     scales: {
                       y: {
                         beginAtZero: true,
+                        grid: {
+                          drawBorder: false
+                        },
                         ticks: {
                           callback: function(value) {
                             return '$' + value.toFixed(0);
                           }
                         }
+                      },
+                      x: {
+                        grid: {
+                          display: false
+                        }
                       }
+                    },
+                    interaction: {
+                      intersect: false,
+                      mode: 'index'
                     }
                   }}
                 />
               ) : (
                 <div className="d-flex justify-content-center align-items-center h-100">
-                  <span className="text-muted">No transaction data available</span>
+                  <div className="text-center text-muted">
+                    <FaChartLine size={48} className="mb-2 opacity-50" />
+                    <p>No transaction data available</p>
+                  </div>
                 </div>
               )}
             </Card.Body>
           </Card>
         </Col>
-        <Col lg={4}>
-          <Card>
-            <Card.Header>
-              <h5>Currency Distribution</h5>
+        <Col lg={4} className="mb-4">
+          <Card className="border-0 shadow-sm chart-card">
+            <Card.Header className="bg-transparent border-0">
+              <h5 className="fw-semibold text-center">Currency Distribution</h5>
             </Card.Header>
             <Card.Body style={{ height: '400px' }}>
               {getCurrencyDistributionData() ? (
@@ -393,17 +510,28 @@ const Reports = () => {
                     plugins: {
                       legend: {
                         position: 'bottom',
+                        labels: {
+                          usePointStyle: true,
+                          padding: 20
+                        }
                       },
                       title: {
                         display: true,
-                        text: 'Balance by Currency'
+                        text: 'Balance by Currency',
+                        font: {
+                          size: 16
+                        }
                       }
-                    }
+                    },
+                    cutout: '50%'
                   }}
                 />
               ) : (
                 <div className="d-flex justify-content-center align-items-center h-100">
-                  <span className="text-muted">No currency data available</span>
+                  <div className="text-center text-muted">
+                    <FaCoins size={48} className="mb-2 opacity-50" />
+                    <p>No currency data available</p>
+                  </div>
                 </div>
               )}
             </Card.Body>
@@ -413,9 +541,9 @@ const Reports = () => {
 
       <Row className="mb-4">
         <Col>
-          <Card>
-            <Card.Header>
-              <h5>Spending Analysis by Category</h5>
+          <Card className="border-0 shadow-sm chart-card">
+            <Card.Header className="bg-transparent border-0">
+              <h5 className="fw-semibold text-center">Spending Analysis by Category</h5>
             </Card.Header>
             <Card.Body style={{ height: '300px' }}>
               {getSpendingAnalysisData() ? (
@@ -430,16 +558,27 @@ const Reports = () => {
                       },
                       title: {
                         display: true,
-                        text: 'Top Spending Categories (Last 30 Days)'
+                        text: 'Top Spending Categories',
+                        font: {
+                          size: 16
+                        }
                       }
                     },
                     scales: {
                       y: {
                         beginAtZero: true,
+                        grid: {
+                          drawBorder: false
+                        },
                         ticks: {
                           callback: function(value) {
                             return '$' + value.toFixed(0);
                           }
+                        }
+                      },
+                      x: {
+                        grid: {
+                          display: false
                         }
                       }
                     }
@@ -447,13 +586,63 @@ const Reports = () => {
                 />
               ) : (
                 <div className="d-flex justify-content-center align-items-center h-100">
-                  <span className="text-muted">No spending data available</span>
+                  <div className="text-center text-muted">
+                    <FaMoneyBillWave size={48} className="mb-2 opacity-50" />
+                    <p>No spending data available</p>
+                  </div>
                 </div>
               )}
             </Card.Body>
           </Card>
         </Col>
       </Row>
+
+      <style jsx>{`
+        .text-gradient {
+          background: linear-gradient(90deg, #4ecdc4, #44a08d);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+        }
+        .stats-card {
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .stats-card:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+        }
+        .chart-card {
+          border-radius: 12px;
+          overflow: hidden;
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .chart-card:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.1) !important;
+        }
+        .report-generation-card {
+          border-radius: 12px;
+          background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+          border: 1px solid rgba(78, 205, 196, 0.2);
+          transition: all 0.3s ease;
+        }
+        .report-generation-card:hover {
+          box-shadow: 0 0.5rem 1.5rem rgba(78, 205, 196, 0.15) !important;
+          border-color: rgba(78, 205, 196, 0.3);
+        }
+        .report-btn {
+          border-radius: 10px;
+          transition: all 0.2s ease;
+          height: 100%;
+          border: 1px solid #dee2e6;
+        }
+        .report-btn:hover {
+          background-color: #4ecdc4;
+          border-color: #4ecdc4;
+          transform: translateY(-2px);
+          box-shadow: 0 0.5rem 1rem rgba(78, 205, 196, 0.15);
+        }
+      `}</style>
     </Container>
   );
 };
