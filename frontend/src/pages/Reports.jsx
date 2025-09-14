@@ -49,16 +49,35 @@ const Reports = () => {
   const [transactionTrends, setTransactionTrends] = useState(null);
   const [currencyDistribution, setCurrencyDistribution] = useState(null);
   const [spendingAnalysis, setSpendingAnalysis] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
   useEffect(() => {
     loadReportData();
-  }, []);
+    
+    // Set up auto-refresh every 30 seconds if enabled
+    let refreshInterval;
+    if (autoRefresh) {
+      refreshInterval = setInterval(() => {
+        loadReportData(true); // Silent refresh
+      }, 30000);
+    }
+    
+    return () => {
+      if (refreshInterval) {
+        clearInterval(refreshInterval);
+      }
+    };
+  }, [autoRefresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadReportData = async () => {
-    setIsLoading(true);
-    setError(null);
+  const loadReportData = async (silent = false) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
     
     try {
+      console.log('🔄 Loading report data...');
       const [dashboard, trends, currency, spending] = await Promise.all([
         reportService.getDashboardData('30 days'),
         reportService.getTransactionTrends('30 days'),
@@ -66,23 +85,55 @@ const Reports = () => {
         reportService.getSpendingAnalysis('30 days')
       ]);
 
+      console.log('📊 Report data loaded:', { dashboard, trends, currency, spending });
+      console.log('📊 Dashboard data structure:', dashboard.data);
+      console.log('📊 Trends data structure:', trends.data);
+      console.log('📊 Currency data structure:', currency.data);
+      console.log('📊 Spending data structure:', spending.data);
+
       setDashboardData(dashboard.data);
       setTransactionTrends(trends.data);
       setCurrencyDistribution(currency.data);
       setSpendingAnalysis(spending.data);
+      setLastUpdated(new Date());
+      
+      // Check if data has changed (for silent updates)
+      if (silent && dashboardData && 
+          (dashboardData.totalTransactions !== dashboard.data?.totalTransactions ||
+           dashboardData.totalRevenue !== dashboard.data?.totalRevenue)) {
+        toast.info('📊 New transaction data detected! Reports updated automatically.');
+      }
+      
+      if (!silent) {
+        toast.success('Report data updated successfully');
+      }
     } catch (error) {
-      setError(error.toString());
-      toast.error('Failed to load report data');
+      console.error('❌ Failed to load report data:', error);
+      setError(`Service connection error: ${error.toString()}`);
+      if (!silent) {
+        toast.error(`Failed to load report data: ${error.toString()}`);
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
+  };
+
+  const handleRefresh = () => {
+    loadReportData();
+  };
+
+  const toggleAutoRefresh = () => {
+    setAutoRefresh(prev => !prev);
+    toast.info(autoRefresh ? 'Auto-refresh disabled' : 'Auto-refresh enabled');
   };
 
   // Chart data formatting functions
   const getTransactionTrendsData = () => {
-    if (!transactionTrends?.trends) return null;
+    if (!transactionTrends || !Array.isArray(transactionTrends) || transactionTrends.length === 0) return null;
     
-    const labels = transactionTrends.trends.map(item => 
+    const labels = transactionTrends.map(item => 
       new Date(item.date).toLocaleDateString()
     );
     
@@ -91,21 +142,21 @@ const Reports = () => {
       datasets: [
         {
           label: 'Deposits',
-          data: transactionTrends.trends.map(item => item.deposits || 0),
+          data: transactionTrends.map(item => parseFloat(item.deposits || 0)),
           borderColor: 'rgb(75, 192, 192)',
           backgroundColor: 'rgba(75, 192, 192, 0.2)',
           tension: 0.1
         },
         {
           label: 'Withdrawals',
-          data: transactionTrends.trends.map(item => item.withdrawals || 0),
+          data: transactionTrends.map(item => parseFloat(item.withdrawals || 0)),
           borderColor: 'rgb(255, 99, 132)',
           backgroundColor: 'rgba(255, 99, 132, 0.2)',
           tension: 0.1
         },
         {
           label: 'Exchanges',
-          data: transactionTrends.trends.map(item => item.exchanges || 0),
+          data: transactionTrends.map(item => parseFloat(item.exchanges || 0)),
           borderColor: 'rgb(54, 162, 235)',
           backgroundColor: 'rgba(54, 162, 235, 0.2)',
           tension: 0.1
@@ -115,7 +166,7 @@ const Reports = () => {
   };
 
   const getCurrencyDistributionData = () => {
-    if (!currencyDistribution?.distribution) return null;
+    if (!currencyDistribution || !Array.isArray(currencyDistribution) || currencyDistribution.length === 0) return null;
     
     const colors = [
       '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
@@ -123,23 +174,23 @@ const Reports = () => {
     ];
     
     return {
-      labels: currencyDistribution.distribution.map(item => item.currency),
+      labels: currencyDistribution.map(item => item.currency || item.currency_code || 'Unknown'),
       datasets: [{
-        data: currencyDistribution.distribution.map(item => item.total_balance),
-        backgroundColor: colors.slice(0, currencyDistribution.distribution.length),
+        data: currencyDistribution.map(item => parseFloat(item.total_balance || item.balance || 0)),
+        backgroundColor: colors.slice(0, currencyDistribution.length),
         borderWidth: 1
       }]
     };
   };
 
   const getSpendingAnalysisData = () => {
-    if (!spendingAnalysis?.categories) return null;
+    if (!spendingAnalysis || !Array.isArray(spendingAnalysis) || spendingAnalysis.length === 0) return null;
     
     return {
-      labels: spendingAnalysis.categories.map(item => item.category),
+      labels: spendingAnalysis.map(item => item.category || item.type || 'Unknown'),
       datasets: [{
         label: 'Amount Spent',
-        data: spendingAnalysis.categories.map(item => item.total_amount),
+        data: spendingAnalysis.map(item => parseFloat(item.total_amount || item.amount || 0)),
         backgroundColor: 'rgba(54, 162, 235, 0.6)',
         borderColor: 'rgba(54, 162, 235, 1)',
         borderWidth: 1
@@ -177,10 +228,35 @@ const Reports = () => {
     <Container fluid>
       <Row className="mb-4">
         <Col>
-          <h2>
-            <FaChartLine className="me-2" />
-            Reports & Analytics
-          </h2>
+          <div className="d-flex justify-content-between align-items-center">
+            <h2>
+              <FaChartLine className="me-2" />
+              Reports & Analytics
+            </h2>
+            <div className="d-flex gap-2 align-items-center">
+              {lastUpdated && (
+                <small className="text-muted me-3">
+                  Last updated: {lastUpdated.toLocaleTimeString()}
+                </small>
+              )}
+              <Button 
+                variant="outline-primary" 
+                size="sm"
+                onClick={toggleAutoRefresh}
+                className={autoRefresh ? 'active' : ''}
+              >
+                {autoRefresh ? '🔄 Auto-refresh ON' : '⏸️ Auto-refresh OFF'}
+              </Button>
+              <Button 
+                variant="primary" 
+                size="sm"
+                onClick={handleRefresh}
+                disabled={isLoading}
+              >
+                {isLoading ? <Spinner animation="border" size="sm" /> : '🔄 Refresh'}
+              </Button>
+            </div>
+          </div>
         </Col>
       </Row>
 

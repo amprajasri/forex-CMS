@@ -17,16 +17,15 @@ import {
   fetchUserTransactions, 
   setFilters, 
   clearFilters,
-  createTransaction 
+  createTransaction,
+  exportUserTransactions 
 } from '../store/slices/transactionSlice';
 import { 
-  FaPlus, 
   FaFilter, 
   FaDownload, 
-  FaEye,
-  FaCreditCard,
-  FaSearch 
+  FaCreditCard
 } from 'react-icons/fa';
+import { toast } from 'react-toastify';
 
 const Transactions = () => {
   const dispatch = useDispatch();
@@ -56,7 +55,8 @@ const Transactions = () => {
   }, [dispatch, filters]);
 
   const handleFilterChange = (filterName, value) => {
-    dispatch(setFilters({ [filterName]: value }));
+    // Reset to page 1 when filters change
+    dispatch(setFilters({ [filterName]: value, page: 1 }));
   };
 
   const handleClearFilters = () => {
@@ -65,6 +65,15 @@ const Transactions = () => {
 
   const handlePageChange = (page) => {
     dispatch(setFilters({ page }));
+  };
+
+  const handleExport = async () => {
+    try {
+      await dispatch(exportUserTransactions(filters)).unwrap();
+      toast.success('Transactions exported successfully!');
+    } catch (error) {
+      toast.error('Failed to export transactions: ' + error);
+    }
   };
 
   const handleAddTransaction = () => {
@@ -133,6 +142,8 @@ const Transactions = () => {
               <Button 
                 variant="outline-info" 
                 className="me-2"
+                onClick={handleExport}
+                disabled={isLoading}
               >
                 <FaDownload className="me-1" />
                 Export
@@ -153,13 +164,12 @@ const Transactions = () => {
                     <Form.Group>
                       <Form.Label>Transaction Type</Form.Label>
                       <Form.Select 
-                        value={filters.transactionType || ''}
-                        onChange={(e) => handleFilterChange('transactionType', e.target.value || null)}
+                        value={filters.type || ''}
+                        onChange={(e) => handleFilterChange('type', e.target.value || null)}
                       >
                         <option value="">All Types</option>
-                        <option value="DEBIT">Debit</option>
-                        <option value="CREDIT">Credit</option>
                         <option value="WITHDRAWAL">Withdrawal</option>
+                        <option value="DEPOSIT">Deposit</option>
                       </Form.Select>
                     </Form.Group>
                   </Col>

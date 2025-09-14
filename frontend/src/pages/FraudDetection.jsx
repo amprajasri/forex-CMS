@@ -3,6 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import TransactionSubmission from '../components/fraud/TransactionSubmission';
 import TransactionHistory from '../components/fraud/TransactionHistory';
 import FraudDetectionDashboard from '../components/fraud/FraudDetectionDashboard';
+import ReconciliationDashboard from '../components/ReconciliationDashboard';
+import BatchManager from '../components/BatchManager';
+import DiscrepancyResolver from '../components/DiscrepancyResolver';
 import './FraudDetection.css';
 
 const FraudDetection = () => {
@@ -28,14 +31,34 @@ const FraudDetection = () => {
     }
   ];
 
-  // Add admin dashboard tab for admin users
+  // Add admin-only tabs for admin users
   if (user.role === 'ADMIN') {
-    tabs.push({
-      id: 'dashboard',
-      label: '🛡️ Fraud Dashboard',
-      component: FraudDetectionDashboard,
-      description: 'Monitor fraud detection statistics and system performance'
-    });
+    tabs.push(
+      {
+        id: 'dashboard',
+        label: '🛡️ Fraud Dashboard',
+        component: FraudDetectionDashboard,
+        description: 'Monitor fraud detection statistics and system performance'
+      },
+      {
+        id: 'reconciliation',
+        label: '📊 Reconciliation',
+        component: ReconciliationDashboard,
+        description: 'Monitor and manage transaction reconciliation processes'
+      },
+      {
+        id: 'batches',
+        label: '📦 Batch Manager',
+        component: BatchManager,
+        description: 'Create, process, and manage reconciliation batches'
+      },
+      {
+        id: 'discrepancies',
+        label: '⚠️ Discrepancies',
+        component: DiscrepancyResolver,
+        description: 'Review and resolve transaction discrepancies'
+      }
+    );
   }
 
   const handleTransactionSubmitted = (transactionData) => {
@@ -78,8 +101,6 @@ const FraudDetection = () => {
     }, 2000);
   };
 
-  const ActiveComponent = tabs.find(tab => tab.id === activeTab)?.component;
-
   return (
     <div className="fraud-detection-page">
       <div className="page-header">
@@ -119,6 +140,18 @@ const FraudDetection = () => {
         {activeTab === 'dashboard' && user.role === 'ADMIN' && (
           <FraudDetectionDashboard />
         )}
+        
+        {activeTab === 'reconciliation' && user.role === 'ADMIN' && (
+          <ReconciliationDashboard />
+        )}
+        
+        {activeTab === 'batches' && user.role === 'ADMIN' && (
+          <BatchManager />
+        )}
+        
+        {activeTab === 'discrepancies' && user.role === 'ADMIN' && (
+          <DiscrepancyResolver />
+        )}
       </div>
 
       {/* Feature Overview for new users */}
@@ -153,6 +186,22 @@ const FraudDetection = () => {
                   <h4>Multi-layer Protection</h4>
                   <p>Velocity checks, pattern recognition, and behavioral analysis protect your account</p>
                 </div>
+                
+                {user.role === 'ADMIN' && (
+                  <>
+                    <div className="feature-item">
+                      <div className="feature-icon">📦</div>
+                      <h4>Batch Reconciliation</h4>
+                      <p>Process large volumes of transactions for reconciliation with external systems</p>
+                    </div>
+                    
+                    <div className="feature-item">
+                      <div className="feature-icon">⚠️</div>
+                      <h4>Discrepancy Resolution</h4>
+                      <p>Identify and resolve transaction discrepancies with detailed analysis tools</p>
+                    </div>
+                  </>
+                )}
               </div>
             </CardContent>
           </Card>

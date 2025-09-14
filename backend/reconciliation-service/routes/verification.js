@@ -1,5 +1,5 @@
 const express = require('express');
-const { verifyJWT } = require('../../shared/auth');
+const { authenticateToken } = require('../../shared/auth');
 const { logger } = require('../../shared');
 const { database } = require('../../shared');
 const EmailVerificationService = require('../services/EmailVerificationService');
@@ -147,7 +147,7 @@ router.get('/verify/:token', async (req, res) => {
 });
 
 // Get verification status (authenticated endpoint)
-router.get('/status/:verificationId', verifyJWT, async (req, res) => {
+router.get('/status/:verificationId', authenticateToken, async (req, res) => {
   try {
     const { verificationId } = req.params;
     const userId = req.user.id;
@@ -201,7 +201,7 @@ router.get('/status/:verificationId', verifyJWT, async (req, res) => {
 });
 
 // Get user's pending verifications (authenticated endpoint)
-router.get('/pending', verifyJWT, async (req, res) => {
+router.get('/pending', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
 
@@ -246,7 +246,7 @@ router.get('/pending', verifyJWT, async (req, res) => {
 });
 
 // Resend verification email (authenticated endpoint)
-router.post('/resend/:verificationId', verifyJWT, async (req, res) => {
+router.post('/resend/:verificationId', authenticateToken, async (req, res) => {
   try {
     const { verificationId } = req.params;
     const userId = req.user.id;
@@ -321,7 +321,7 @@ router.post('/resend/:verificationId', verifyJWT, async (req, res) => {
 });
 
 // Cancel verification (authenticated endpoint) - for user-initiated cancellation
-router.post('/cancel/:verificationId', verifyJWT, async (req, res) => {
+router.post('/cancel/:verificationId', authenticateToken, async (req, res) => {
   try {
     const { verificationId } = req.params;
     const userId = req.user.id;

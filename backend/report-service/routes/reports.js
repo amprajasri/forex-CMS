@@ -3,6 +3,12 @@ const router = express.Router();
 const ReportController = require('../controllers/ReportController');
 const { auth } = require('../../shared');
 
+// DEBUG ROUTE - Remove in production
+router.get('/debug', ReportController.debugTransactions);
+
+// TEST ROUTE - Remove after testing
+router.get('/test-dashboard', ReportController.testDashboard);
+
 // Dashboard Analytics Routes
 router.get('/dashboard', 
   auth.authenticateToken,

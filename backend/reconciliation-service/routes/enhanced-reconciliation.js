@@ -1,12 +1,12 @@
 const express = require('express');
 const { body, query } = require('express-validator');
-const { verifyJWT } = require('../../shared/auth');
+const { authenticateToken } = require('../../shared/auth');
 const EnhancedReconciliationController = require('../controllers/EnhancedReconciliationController');
 
 const router = express.Router();
 
 // Apply JWT verification to all routes
-router.use(verifyJWT);
+router.use(authenticateToken);
 
 // Validate transaction - Main fraud detection endpoint
 router.post('/validate-transaction', [

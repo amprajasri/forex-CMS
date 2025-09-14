@@ -8,6 +8,9 @@ const router = express.Router();
 // GET /api/transactions/user - Get all transactions for authenticated user across all cards
 router.get('/user', TransactionController.getUserTransactions);
 
+// GET /api/transactions/user/export - Export user transactions to CSV
+router.get('/user/export', TransactionController.exportUserTransactions);
+
 // GET /api/transactions/:transactionId - Get specific transaction
 router.get('/:transactionId', TransactionController.getTransactionById);
 

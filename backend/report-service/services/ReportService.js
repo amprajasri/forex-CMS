@@ -50,7 +50,7 @@ class ReportService {
           monthlyComparison: this.formatChartData(monthlyComparison, 'month', ['deposits', 'withdrawals', 'exchanges'])
         },
         statistics: {
-          totalTransactions: transactionTrends.reduce((sum, day) => sum + parseInt(day.transaction_count || 0), 0),
+          totalTransactions: transactionTrends.reduce((sum, day) => sum + parseInt(day.total_transactions || 0), 0),
           totalDeposits: transactionTrends.reduce((sum, day) => sum + parseFloat(day.deposits || 0), 0),
           totalWithdrawals: transactionTrends.reduce((sum, day) => sum + parseFloat(day.withdrawals || 0), 0),
           totalExchanges: transactionTrends.reduce((sum, day) => sum + parseFloat(day.exchanges || 0), 0),
