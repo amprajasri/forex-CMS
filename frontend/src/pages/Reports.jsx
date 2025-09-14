@@ -4,110 +4,166 @@ import {
   Row,
   Col,
   Card,
-  Form,
   Button,
-  Table,
-  Badge,
   Alert,
-  Spinner,
-  Modal
+  Spinner
 } from 'react-bootstrap';
-import { useSelector, useDispatch } from 'react-redux';
 import {
-  getReports,
-  generateReport,
-  downloadReport
-} from '../store/slices/reportSlice';
-import {
+  FaChartLine,
   FaFileAlt,
-  FaDownload,
-  FaPlus,
-  FaFilePdf,
-  FaFileCsv,
-  FaCalendarAlt
+  FaFilePdf
 } from 'react-icons/fa';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { Line, Bar, Doughnut } from 'react-chartjs-2';
+import reportService from '../services/reportService';
+import { toast } from 'react-toastify';
+
+// Register Chart.js components
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend
+);
 
 const Reports = () => {
-  const dispatch = useDispatch();
-  const { reports, isLoading, error } = useSelector((state) => state.reports);
-  const { user } = useSelector((state) => state.auth);
-
-  const [showGenerateModal, setShowGenerateModal] = useState(false);
-  const [generateForm, setGenerateForm] = useState({
-    type: 'TRANSACTION_SUMMARY',
-    format: 'PDF',
-    startDate: '',
-    endDate: '',
-    currency: ''
-  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [dashboardData, setDashboardData] = useState(null);
+  const [transactionTrends, setTransactionTrends] = useState(null);
+  const [currencyDistribution, setCurrencyDistribution] = useState(null);
+  const [spendingAnalysis, setSpendingAnalysis] = useState(null);
 
   useEffect(() => {
-    if (user?.id) {
-      dispatch(getReports());
-    }
-  }, [dispatch, user]);
+    loadReportData();
+  }, []);
 
-  const handleGenerateReport = async (e) => {
-    e.preventDefault();
+  const loadReportData = async () => {
+    setIsLoading(true);
+    setError(null);
     
-    const result = await dispatch(generateReport(generateForm));
-    
-    if (result.meta.requestStatus === 'fulfilled') {
-      setShowGenerateModal(false);
-      setGenerateForm({
-        type: 'TRANSACTION_SUMMARY',
-        format: 'PDF',
-        startDate: '',
-        endDate: '',
-        currency: ''
-      });
+    try {
+      const [dashboard, trends, currency, spending] = await Promise.all([
+        reportService.getDashboardData('30 days'),
+        reportService.getTransactionTrends('30 days'),
+        reportService.getCurrencyDistribution(),
+        reportService.getSpendingAnalysis('30 days')
+      ]);
+
+      setDashboardData(dashboard.data);
+      setTransactionTrends(trends.data);
+      setCurrencyDistribution(currency.data);
+      setSpendingAnalysis(spending.data);
+    } catch (error) {
+      setError(error.toString());
+      toast.error('Failed to load report data');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleDownloadReport = async (reportId, filename) => {
-    await dispatch(downloadReport({ reportId, filename }));
-  };
-
-  const getReportTypeLabel = (type) => {
-    const types = {
-      'TRANSACTION_SUMMARY': 'Transaction Summary',
-      'BALANCE_STATEMENT': 'Balance Statement',
-      'CARD_USAGE': 'Card Usage Report',
-      'EXCHANGE_RATE': 'Exchange Rate History',
-      'RECONCILIATION': 'Reconciliation Report'
-    };
-    return types[type] || type;
-  };
-
-  const getStatusBadge = (status) => {
-    const statusConfig = {
-      'COMPLETED': { variant: 'success', text: 'Completed' },
-      'PROCESSING': { variant: 'warning', text: 'Processing' },
-      'FAILED': { variant: 'danger', text: 'Failed' },
-      'PENDING': { variant: 'secondary', text: 'Pending' }
-    };
-
-    const config = statusConfig[status] || { variant: 'secondary', text: status };
-    return <Badge bg={config.variant}>{config.text}</Badge>;
-  };
-
-  const getFormatIcon = (format) => {
-    return format === 'PDF' ? (
-      <FaFilePdf className="text-danger" />
-    ) : (
-      <FaFileCsv className="text-success" />
+  // Chart data formatting functions
+  const getTransactionTrendsData = () => {
+    if (!transactionTrends?.trends) return null;
+    
+    const labels = transactionTrends.trends.map(item => 
+      new Date(item.date).toLocaleDateString()
     );
+    
+    return {
+      labels,
+      datasets: [
+        {
+          label: 'Deposits',
+          data: transactionTrends.trends.map(item => item.deposits || 0),
+          borderColor: 'rgb(75, 192, 192)',
+          backgroundColor: 'rgba(75, 192, 192, 0.2)',
+          tension: 0.1
+        },
+        {
+          label: 'Withdrawals',
+          data: transactionTrends.trends.map(item => item.withdrawals || 0),
+          borderColor: 'rgb(255, 99, 132)',
+          backgroundColor: 'rgba(255, 99, 132, 0.2)',
+          tension: 0.1
+        },
+        {
+          label: 'Exchanges',
+          data: transactionTrends.trends.map(item => item.exchanges || 0),
+          borderColor: 'rgb(54, 162, 235)',
+          backgroundColor: 'rgba(54, 162, 235, 0.2)',
+          tension: 0.1
+        }
+      ]
+    };
   };
 
-  const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  const getCurrencyDistributionData = () => {
+    if (!currencyDistribution?.distribution) return null;
+    
+    const colors = [
+      '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+      '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+    ];
+    
+    return {
+      labels: currencyDistribution.distribution.map(item => item.currency),
+      datasets: [{
+        data: currencyDistribution.distribution.map(item => item.total_balance),
+        backgroundColor: colors.slice(0, currencyDistribution.distribution.length),
+        borderWidth: 1
+      }]
+    };
   };
 
-  if (isLoading && reports.length === 0) {
+  const getSpendingAnalysisData = () => {
+    if (!spendingAnalysis?.categories) return null;
+    
+    return {
+      labels: spendingAnalysis.categories.map(item => item.category),
+      datasets: [{
+        label: 'Amount Spent',
+        data: spendingAnalysis.categories.map(item => item.total_amount),
+        backgroundColor: 'rgba(54, 162, 235, 0.6)',
+        borderColor: 'rgba(54, 162, 235, 1)',
+        borderWidth: 1
+      }]
+    };
+  };
+
+  const handleGeneratePDF = async (reportType) => {
+    try {
+      setIsLoading(true);
+      const result = await reportService.generatePDFReport(reportType, '30 days');
+      
+      if (result.success) {
+        toast.success('PDF report generated successfully');
+        await reportService.downloadReport(result.data.fileName);
+      }
+    } catch (error) {
+      toast.error(error.toString());
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (isLoading && !dashboardData) {
     return (
       <Container className="d-flex justify-content-center align-items-center" style={{ height: '50vh' }}>
         <Spinner animation="border" role="status">
@@ -118,22 +174,13 @@ const Reports = () => {
   }
 
   return (
-    <Container>
+    <Container fluid>
       <Row className="mb-4">
         <Col>
-          <div className="d-flex justify-content-between align-items-center">
-            <h2>
-              <FaFileAlt className="me-2" />
-              Reports & Downloads
-            </h2>
-            <Button 
-              variant="primary" 
-              onClick={() => setShowGenerateModal(true)}
-            >
-              <FaPlus className="me-2" />
-              Generate Report
-            </Button>
-          </div>
+          <h2>
+            <FaChartLine className="me-2" />
+            Reports & Analytics
+          </h2>
         </Col>
       </Row>
 
@@ -145,205 +192,192 @@ const Reports = () => {
         </Row>
       )}
 
-      <Row>
-        <Col>
-          {reports.length === 0 ? (
-            <Card className="text-center py-5">
+      {dashboardData && (
+        <Row className="mb-4">
+          <Col md={3}>
+            <Card className="bg-primary text-white">
               <Card.Body>
-                <FaFileAlt size={64} className="text-muted mb-3" />
-                <h4>No Reports Found</h4>
-                <p className="text-muted">Generate your first report to get started.</p>
+                <h6>Total Transactions</h6>
+                <h3>{dashboardData.statistics?.totalTransactions || 0}</h3>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col md={3}>
+            <Card className="bg-success text-white">
+              <Card.Body>
+                <h6>Total Balance</h6>
+                <h3>${dashboardData.statistics?.totalBalance?.toFixed(2) || '0.00'}</h3>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col md={3}>
+            <Card className="bg-info text-white">
+              <Card.Body>
+                <h6>Active Currencies</h6>
+                <h3>{dashboardData.statistics?.activeCurrencies || 0}</h3>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col md={3}>
+            <Card className="bg-warning text-white">
+              <Card.Body>
+                <h6>Total Deposits</h6>
+                <h3>${dashboardData.statistics?.totalDeposits?.toFixed(2) || '0.00'}</h3>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
+      )}
+
+      <Row className="mb-4">
+        <Col lg={6}>
+          <Card>
+            <Card.Header>
+              <h5><FaFileAlt className="me-2" />Generate Reports</h5>
+            </Card.Header>
+            <Card.Body>
+              <div className="d-grid gap-2">
                 <Button 
-                  variant="primary" 
-                  onClick={() => setShowGenerateModal(true)}
+                  variant="outline-primary" 
+                  onClick={() => handleGeneratePDF('weekly')}
+                  disabled={isLoading}
                 >
-                  <FaPlus className="me-2" />
-                  Generate Your First Report
+                  <FaFilePdf className="me-2" />
+                  Generate Weekly Report
                 </Button>
-              </Card.Body>
-            </Card>
-          ) : (
-            <Card>
-              <Card.Header>
-                <h5 className="mb-0">Your Reports</h5>
-              </Card.Header>
-              <Card.Body className="p-0">
-                <Table responsive hover className="mb-0">
-                  <thead>
-                    <tr>
-                      <th>Report Type</th>
-                      <th>Period</th>
-                      <th>Format</th>
-                      <th>Status</th>
-                      <th>Size</th>
-                      <th>Generated</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reports.map((report) => (
-                      <tr key={report.id}>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <FaFileAlt className="me-2 text-muted" />
-                            {getReportTypeLabel(report.type)}
-                          </div>
-                        </td>
-                        <td>
-                          <small>
-                            {report.startDate && report.endDate ? (
-                              <>
-                                {new Date(report.startDate).toLocaleDateString()} - {' '}
-                                {new Date(report.endDate).toLocaleDateString()}
-                              </>
-                            ) : (
-                              'All time'
-                            )}
-                          </small>
-                        </td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            {getFormatIcon(report.format)}
-                            <span className="ms-2">{report.format}</span>
-                          </div>
-                        </td>
-                        <td>{getStatusBadge(report.status)}</td>
-                        <td>
-                          {report.fileSize ? formatFileSize(report.fileSize) : '-'}
-                        </td>
-                        <td>
-                          <small>{new Date(report.createdAt).toLocaleString()}</small>
-                        </td>
-                        <td>
-                          {report.status === 'COMPLETED' && report.filePath ? (
-                            <Button
-                              variant="outline-primary"
-                              size="sm"
-                              onClick={() => handleDownloadReport(report.id, report.filename)}
-                            >
-                              <FaDownload className="me-1" />
-                              Download
-                            </Button>
-                          ) : report.status === 'PROCESSING' ? (
-                            <Spinner size="sm" />
-                          ) : report.status === 'FAILED' ? (
-                            <span className="text-danger small">Failed</span>
-                          ) : (
-                            <span className="text-muted small">Pending</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </Card.Body>
-            </Card>
-          )}
+                <Button 
+                  variant="outline-primary" 
+                  onClick={() => handleGeneratePDF('monthly')}
+                  disabled={isLoading}
+                >
+                  <FaFilePdf className="me-2" />
+                  Generate Monthly Report
+                </Button>
+              </div>
+            </Card.Body>
+          </Card>
         </Col>
       </Row>
 
-      {/* Generate Report Modal */}
-      <Modal show={showGenerateModal} onHide={() => setShowGenerateModal(false)}>
-        <Modal.Header closeButton>
-          <Modal.Title>Generate New Report</Modal.Title>
-        </Modal.Header>
-        <Form onSubmit={handleGenerateReport}>
-          <Modal.Body>
-            <Form.Group className="mb-3">
-              <Form.Label>Report Type</Form.Label>
-              <Form.Select
-                value={generateForm.type}
-                onChange={(e) => setGenerateForm({...generateForm, type: e.target.value})}
-                required
-              >
-                <option value="TRANSACTION_SUMMARY">Transaction Summary</option>
-                <option value="BALANCE_STATEMENT">Balance Statement</option>
-                <option value="CARD_USAGE">Card Usage Report</option>
-                <option value="EXCHANGE_RATE">Exchange Rate History</option>
-                <option value="RECONCILIATION">Reconciliation Report</option>
-              </Form.Select>
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Format</Form.Label>
-              <Form.Select
-                value={generateForm.format}
-                onChange={(e) => setGenerateForm({...generateForm, format: e.target.value})}
-                required
-              >
-                <option value="PDF">PDF</option>
-                <option value="CSV">CSV</option>
-              </Form.Select>
-            </Form.Group>
-
-            <Row>
-              <Col md={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label>
-                    <FaCalendarAlt className="me-2" />
-                    Start Date
-                  </Form.Label>
-                  <Form.Control
-                    type="date"
-                    value={generateForm.startDate}
-                    onChange={(e) => setGenerateForm({...generateForm, startDate: e.target.value})}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label>
-                    <FaCalendarAlt className="me-2" />
-                    End Date
-                  </Form.Label>
-                  <Form.Control
-                    type="date"
-                    value={generateForm.endDate}
-                    onChange={(e) => setGenerateForm({...generateForm, endDate: e.target.value})}
-                  />
-                </Form.Group>
-              </Col>
-            </Row>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Currency Filter (Optional)</Form.Label>
-              <Form.Select
-                value={generateForm.currency}
-                onChange={(e) => setGenerateForm({...generateForm, currency: e.target.value})}
-              >
-                <option value="">All Currencies</option>
-                <option value="USD">USD - US Dollar</option>
-                <option value="EUR">EUR - Euro</option>
-                <option value="GBP">GBP - British Pound</option>
-                <option value="JPY">JPY - Japanese Yen</option>
-                <option value="CAD">CAD - Canadian Dollar</option>
-                <option value="AUD">AUD - Australian Dollar</option>
-                <option value="CHF">CHF - Swiss Franc</option>
-                <option value="SGD">SGD - Singapore Dollar</option>
-              </Form.Select>
-            </Form.Group>
-
-            <Form.Text className="text-muted">
-              Leave dates empty to include all historical data.
-            </Form.Text>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={() => setShowGenerateModal(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Spinner size="sm" className="me-2" />
-                  Generating...
-                </>
+      {/* Charts Section */}
+      <Row className="mb-4">
+        <Col lg={8}>
+          <Card>
+            <Card.Header>
+              <h5><FaChartLine className="me-2" />Transaction Trends (Last 30 Days)</h5>
+            </Card.Header>
+            <Card.Body style={{ height: '400px' }}>
+              {getTransactionTrendsData() ? (
+                <Line 
+                  data={getTransactionTrendsData()} 
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        position: 'top',
+                      },
+                      title: {
+                        display: true,
+                        text: 'Daily Transaction Activity'
+                      }
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        ticks: {
+                          callback: function(value) {
+                            return '$' + value.toFixed(0);
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
               ) : (
-                'Generate Report'
+                <div className="d-flex justify-content-center align-items-center h-100">
+                  <span className="text-muted">No transaction data available</span>
+                </div>
               )}
-            </Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col lg={4}>
+          <Card>
+            <Card.Header>
+              <h5>Currency Distribution</h5>
+            </Card.Header>
+            <Card.Body style={{ height: '400px' }}>
+              {getCurrencyDistributionData() ? (
+                <Doughnut 
+                  data={getCurrencyDistributionData()} 
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        position: 'bottom',
+                      },
+                      title: {
+                        display: true,
+                        text: 'Balance by Currency'
+                      }
+                    }
+                  }}
+                />
+              ) : (
+                <div className="d-flex justify-content-center align-items-center h-100">
+                  <span className="text-muted">No currency data available</span>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="mb-4">
+        <Col>
+          <Card>
+            <Card.Header>
+              <h5>Spending Analysis by Category</h5>
+            </Card.Header>
+            <Card.Body style={{ height: '300px' }}>
+              {getSpendingAnalysisData() ? (
+                <Bar 
+                  data={getSpendingAnalysisData()} 
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        display: false,
+                      },
+                      title: {
+                        display: true,
+                        text: 'Top Spending Categories (Last 30 Days)'
+                      }
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        ticks: {
+                          callback: function(value) {
+                            return '$' + value.toFixed(0);
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
+              ) : (
+                <div className="d-flex justify-content-center align-items-center h-100">
+                  <span className="text-muted">No spending data available</span>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
     </Container>
   );
 };

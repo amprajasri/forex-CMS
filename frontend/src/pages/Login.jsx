@@ -98,6 +98,8 @@ const Login = () => {
         // Show specific error message for unregistered email
         if (errorMessage.toLowerCase().includes('email is not registered')) {
           showError('Email Not Found', 'This email is not registered. Please sign up first or check your email address.');
+        } else if (errorMessage.toLowerCase().includes('verify your email')) {
+          showError('Email Not Verified', 'Please verify your email address before logging in. Check your email for the verification link.');
         } else if (errorMessage.toLowerCase().includes('invalid email or password')) {
           showError('Login Failed', 'Invalid email or password. Please check your credentials and try again.');
         } else {

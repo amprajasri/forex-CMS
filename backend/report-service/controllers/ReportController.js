@@ -1,14 +1,378 @@
 const fs = require('fs').promises;
 const path = require('path');
-const PDFDocument = require('pdfkit');
-const axios = require('axios');
-const { database, logger } = require('../../shared');
+const ReportModel = require('../models/ReportModel');
+const reportService = require('../services/ReportService');
+const EmailSchedulerService = require('../services/EmailSchedulerService');
+const { createLogger } = require('../../shared/logger');
 
-// Create service logger
-const serviceLogger = logger.createLogger('report-service');
+const logger = createLogger('report-controller');
 
 class ReportController {
-  // Generate transaction report
+  // Dashboard Analytics Endpoints
+  static async getDashboardData(req, res) {
+    try {
+      const { userId } = req.user;
+      const { period = '30 days' } = req.query;
+
+      const dashboardData = await reportService.generateDashboardData(userId, period);
+
+      res.json({
+        success: true,
+        data: dashboardData
+      });
+
+    } catch (error) {
+      logger.error('Error getting dashboard data:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to generate dashboard data',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async getTransactionTrends(req, res) {
+    try {
+      const { userId } = req.user;
+      const { period = '30 days' } = req.query;
+
+      const trends = await ReportModel.getTransactionTrends(userId, period);
+
+      res.json({
+        success: true,
+        data: trends
+      });
+
+    } catch (error) {
+      logger.error('Error getting transaction trends:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get transaction trends',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async getCurrencyDistribution(req, res) {
+    try {
+      const { userId } = req.user;
+
+      const distribution = await ReportModel.getCurrencyDistribution(userId);
+
+      res.json({
+        success: true,
+        data: distribution
+      });
+
+    } catch (error) {
+      logger.error('Error getting currency distribution:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get currency distribution',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async getSpendingAnalysis(req, res) {
+    try {
+      const { userId } = req.user;
+      const { period = '30 days' } = req.query;
+
+      const spendingData = await ReportModel.getSpendingByCategory(userId, period);
+
+      res.json({
+        success: true,
+        data: spendingData
+      });
+
+    } catch (error) {
+      logger.error('Error getting spending analysis:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get spending analysis',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async getMonthlyComparison(req, res) {
+    try {
+      const { userId } = req.user;
+
+      const comparison = await ReportModel.getMonthlyComparison(userId);
+
+      res.json({
+        success: true,
+        data: comparison
+      });
+
+    } catch (error) {
+      logger.error('Error getting monthly comparison:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get monthly comparison',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  // User Profile Reports
+  static async getUserProfileReport(req, res) {
+    try {
+      const { userId } = req.user;
+
+      const userSummary = await ReportModel.getUserSummary(userId);
+
+      if (!userSummary) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found'
+        });
+      }
+
+      res.json({
+        success: true,
+        data: userSummary
+      });
+
+    } catch (error) {
+      logger.error('Error getting user profile report:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get user profile report',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async getTransactionHistory(req, res) {
+    try {
+      const { userId } = req.user;
+      const { 
+        limit = 50, 
+        offset = 0, 
+        startDate, 
+        endDate, 
+        type, 
+        currency 
+      } = req.query;
+
+      const filters = {};
+      if (startDate) filters.startDate = startDate;
+      if (endDate) filters.endDate = endDate;
+      if (type) filters.type = type;
+      if (currency) filters.currency = currency;
+
+      const transactions = await ReportModel.getTransactionHistory(
+        userId, 
+        parseInt(limit), 
+        parseInt(offset), 
+        filters
+      );
+
+      res.json({
+        success: true,
+        data: transactions,
+        pagination: {
+          limit: parseInt(limit),
+          offset: parseInt(offset),
+          hasMore: transactions.length === parseInt(limit)
+        }
+      });
+
+    } catch (error) {
+      logger.error('Error getting transaction history:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get transaction history',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  // PDF Report Generation
+  static async generatePDFReport(req, res) {
+    try {
+      const { userId } = req.user;
+      const { reportType, period } = req.body;
+
+      let reportData;
+      let options = {};
+
+      switch (reportType) {
+        case 'weekly':
+          const weekStart = new Date();
+          weekStart.setDate(weekStart.getDate() - 7);
+          reportData = await ReportModel.getWeeklyReport(userId, weekStart);
+          options = { startDate: weekStart, endDate: new Date() };
+          break;
+
+        case 'monthly':
+          const monthStart = new Date();
+          monthStart.setMonth(monthStart.getMonth() - 1);
+          reportData = await ReportModel.getMonthlyReport(userId, monthStart);
+          options = { startDate: monthStart, endDate: new Date() };
+          break;
+
+        case 'user-profile':
+          reportData = await ReportModel.getUserSummary(userId);
+          break;
+
+        default:
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid report type'
+          });
+      }
+
+      const { fileName, filePath } = await reportService.generatePDFReport(
+        userId, 
+        reportType, 
+        reportData, 
+        options
+      );
+
+      res.json({
+        success: true,
+        data: {
+          fileName,
+          downloadUrl: `/api/reports/download/${fileName}`
+        }
+      });
+
+    } catch (error) {
+      logger.error('Error generating PDF report:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to generate PDF report',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async downloadReport(req, res) {
+    try {
+      const { fileName } = req.params;
+      const filePath = path.join(__dirname, '../generated', fileName);
+
+      // Check if file exists
+      try {
+        await fs.access(filePath);
+      } catch {
+        return res.status(404).json({
+          success: false,
+          message: 'Report not found'
+        });
+      }
+
+      res.download(filePath, fileName, (err) => {
+        if (err) {
+          logger.error('Error downloading report:', err);
+          res.status(500).json({
+            success: false,
+            message: 'Failed to download report'
+          });
+        }
+      });
+
+    } catch (error) {
+      logger.error('Error in download report:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to download report',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  // Email Reports
+  static async sendEmailReport(req, res) {
+    try {
+      const { userId } = req.user;
+      const { reportType, email } = req.body;
+
+      // Validate email (should be user's email or admin)
+      if (email !== req.user.email && req.user.role !== 'ADMIN') {
+        return res.status(403).json({
+          success: false,
+          message: 'Unauthorized to send report to this email'
+        });
+      }
+
+      const result = await EmailSchedulerService.sendCustomReport(
+        userId, 
+        email, 
+        reportType
+      );
+
+      res.json({
+        success: true,
+        message: 'Report sent successfully',
+        data: result
+      });
+
+    } catch (error) {
+      logger.error('Error sending email report:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to send email report',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  // Exchange Rate Analytics
+  static async getExchangeRateAnalysis(req, res) {
+    try {
+      const { baseCurrency = 'USD', period = '30 days' } = req.query;
+
+      const analysis = await reportService.generateExchangeRateAnalysis(baseCurrency, period);
+
+      res.json({
+        success: true,
+        data: analysis
+      });
+
+    } catch (error) {
+      logger.error('Error getting exchange rate analysis:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get exchange rate analysis',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  // Admin Analytics
+  static async getSystemAnalytics(req, res) {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'ADMIN') {
+        return res.status(403).json({
+          success: false,
+          message: 'Admin access required'
+        });
+      }
+
+      const analytics = await reportService.generateSystemAnalytics();
+
+      res.json({
+        success: true,
+        data: analytics
+      });
+
+    } catch (error) {
+      logger.error('Error getting system analytics:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get system analytics',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  // Legacy methods (keeping for backward compatibility)
   static async generateTransactionReport(req, res) {
     try {
       const { userId, format = 'json', startDate, endDate, currency } = req.query;
@@ -260,19 +624,6 @@ class ReportController {
     } catch (error) {
       serviceLogger.error('Error getting report types:', error);
       res.status(500).json({ error: 'Failed to get report types' });
-    }
-  }
-
-  // Download report (placeholder for future implementation)
-  static async downloadReport(req, res) {
-    try {
-      const { reportId } = req.params;
-      
-      // This would typically fetch a previously generated report from storage
-      res.status(501).json({ error: 'Report download not implemented yet' });
-    } catch (error) {
-      serviceLogger.error('Error downloading report:', error);
-      res.status(500).json({ error: 'Failed to download report' });
     }
   }
 

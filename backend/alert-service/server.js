@@ -17,6 +17,7 @@ const alertRoutes = require('./routes/alerts');
 // Import services
 const AlertService = require('./services/AlertService');
 const NotificationService = require('./services/NotificationService');
+const AlertSchedulerService = require('./services/AlertSchedulerService');
 
 const app = express();
 const server = http.createServer(app);
@@ -39,6 +40,7 @@ database.initializeDatabase();
 // Initialize services
 AlertService.initialize(io);
 NotificationService.initialize();
+AlertSchedulerService.initialize();
 
 // Security middleware
 app.use(middleware.helmet);
@@ -109,6 +111,22 @@ app.use('*', (req, res) => {
 // Graceful shutdown
 process.on('SIGTERM', () => {
   serviceLogger.info('SIGTERM received, shutting down gracefully');
+  
+  // Stop the alert scheduler
+  AlertSchedulerService.stopScheduler();
+  
+  server.close(() => {
+    serviceLogger.info('Process terminated');
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', () => {
+  serviceLogger.info('SIGINT received, shutting down gracefully');
+  
+  // Stop the alert scheduler
+  AlertSchedulerService.stopScheduler();
+  
   server.close(() => {
     serviceLogger.info('Process terminated');
     process.exit(0);

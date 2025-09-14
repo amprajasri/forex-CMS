@@ -28,6 +28,18 @@ CREATE TABLE IF NOT EXISTS alert_rules (
     updated_at TIMESTAMP DEFAULT NOW()
 );
 
+-- Create alert_tracking table to prevent duplicate alerts
+CREATE TABLE IF NOT EXISTS alert_tracking (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    card_id INTEGER,
+    alert_type VARCHAR(50) NOT NULL, -- 'spending_limit', 'card_expiry'
+    alert_subtype VARCHAR(50), -- '50_percent', '90_percent', '100_percent', '30_days', '10_days', '1_day', 'expired'
+    reference_id VARCHAR(255), -- card_id for expiry, spending period for limits
+    sent_at TIMESTAMP DEFAULT NOW(),
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
 -- Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_alerts_user_id ON alerts(user_id);
 CREATE INDEX IF NOT EXISTS idx_alerts_created_at ON alerts(created_at);
@@ -38,6 +50,11 @@ CREATE INDEX IF NOT EXISTS idx_alerts_priority ON alerts(priority);
 CREATE INDEX IF NOT EXISTS idx_alert_rules_user_id ON alert_rules(user_id);
 CREATE INDEX IF NOT EXISTS idx_alert_rules_type ON alert_rules(type);
 CREATE INDEX IF NOT EXISTS idx_alert_rules_is_active ON alert_rules(is_active);
+
+CREATE INDEX IF NOT EXISTS idx_alert_tracking_user_id ON alert_tracking(user_id);
+CREATE INDEX IF NOT EXISTS idx_alert_tracking_card_id ON alert_tracking(card_id);
+CREATE INDEX IF NOT EXISTS idx_alert_tracking_type ON alert_tracking(alert_type);
+CREATE INDEX IF NOT EXISTS idx_alert_tracking_reference ON alert_tracking(reference_id);
 
 -- Add foreign key constraints (uncomment if users table exists)
 -- ALTER TABLE alerts ADD CONSTRAINT fk_alerts_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;

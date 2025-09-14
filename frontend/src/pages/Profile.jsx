@@ -17,6 +17,8 @@ import {
   updateUserProfile,
   clearError
 } from '../store/slices/authSlice';
+import reportService from '../services/reportService';
+import { toast } from 'react-toastify';
 import {
   FaUser,
   FaEnvelope,
@@ -239,6 +241,22 @@ const Profile = () => {
     setPasswordError('');
     setPasswordSuccess('');
     setShowPasswords(false);
+  };
+
+  const handleDownloadProfileData = async () => {
+    try {
+      toast.info('Generating your profile report...');
+      const result = await reportService.generatePDFReport('user-profile', '30 days');
+      
+      if (result.success) {
+        toast.success('Profile report generated successfully');
+        await reportService.downloadReport(result.data.fileName);
+      } else {
+        toast.error('Failed to generate profile report');
+      }
+    } catch (error) {
+      toast.error('Error downloading profile data: ' + error.message);
+    }
   };
 
   if (isLoading && !user) {
@@ -484,7 +502,11 @@ const Profile = () => {
                     <FaKey className="me-2" />
                     Change Password
                   </Button>
-                  <Button variant="outline-secondary" className="w-100 rounded-pill">
+                  <Button 
+                    variant="outline-secondary" 
+                    className="w-100 rounded-pill"
+                    onClick={handleDownloadProfileData}
+                  >
                     <FaDownload className="me-2" />
                     Download Data
                   </Button>

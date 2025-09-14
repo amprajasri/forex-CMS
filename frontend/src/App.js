@@ -7,6 +7,8 @@ import { getUserProfile } from './store/slices/authSlice';
 
 // Bootstrap CSS
 import 'bootstrap/dist/css/bootstrap.min.css';
+// React Toastify CSS
+import 'react-toastify/dist/ReactToastify.css';
 
 // Pages
 import Home from './pages/Home';
@@ -21,6 +23,7 @@ import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
 import CardDetails from './pages/CardDetails';
+import Reports from './pages/Reports';
 
 // Components
 import Navbar from './components/Navbar';
@@ -28,6 +31,7 @@ import PublicNavbar from './components/PublicNavbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/LoadingSpinner';
 import Footer from './components/Footer';
+import { ToastContainer } from 'react-toastify';
 
 
 import './App.css';
@@ -122,6 +126,14 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <Reports />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Catch all route */}
           <Route
@@ -132,6 +144,17 @@ function AppContent() {
           />
         </Routes>
         {!isAuthenticated && <Footer />}
+        <ToastContainer 
+          position="top-right"
+          autoClose={5000}
+          hideProgressBar={false}
+          newestOnTop={false}
+          closeOnClick
+          rtl={false}
+          pauseOnFocusLoss
+          draggable
+          pauseOnHover
+        />
       </div>
     </Router>
   );

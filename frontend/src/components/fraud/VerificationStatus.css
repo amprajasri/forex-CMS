@@ -1,0 +1,352 @@
+/* Verification Status Component Styles */
+
+.verification-status {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.verification-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: white;
+}
+
+.verification-title {
+  color: #1a202c;
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  gap: 16px;
+}
+
+.loading-content p {
+  color: #64748b;
+  margin: 0;
+}
+
+.verification-error,
+.verification-not-found {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 16px;
+  border-radius: 8px;
+}
+
+/* Verification Overview */
+.verification-overview {
+  margin-bottom: 24px;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.status-icon {
+  font-size: 3rem;
+  flex-shrink: 0;
+}
+
+.status-text h3 {
+  margin: 0 0 8px 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.time-remaining {
+  color: #f59e0b;
+  font-weight: 600;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.expired-text {
+  color: #ef4444;
+  font-weight: 600;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Verification Details */
+.verification-details {
+  margin-bottom: 24px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+  padding: 20px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.detail-label {
+  font-weight: 500;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.detail-value {
+  font-weight: 600;
+  color: #1a202c;
+  text-align: right;
+}
+
+.risk-score {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+/* Transaction Info */
+.transaction-info {
+  margin-bottom: 24px;
+  padding: 20px;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border-radius: 8px;
+  border: 1px solid #fed7aa;
+}
+
+.transaction-info h4 {
+  margin: 0 0 16px 0;
+  color: #ea580c;
+  font-size: 1.1rem;
+}
+
+.transaction-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.transaction-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 6px;
+}
+
+.transaction-item .label {
+  font-weight: 500;
+  color: #92400e;
+}
+
+.transaction-item .value {
+  font-weight: 600;
+  color: #1a202c;
+}
+
+.transaction-status {
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.transaction-status.approved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.transaction-status.pending_verification {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.transaction-status.blocked {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.transaction-status.cancelled {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+/* Verification Actions */
+.verification-actions {
+  padding: 20px;
+  background: #eff6ff;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+  margin-bottom: 16px;
+}
+
+.verification-actions h4 {
+  margin: 0 0 16px 0;
+  color: #1e40af;
+  font-size: 1.1rem;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-secondary {
+  background: #f8fafc;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #fecaca;
+  border-color: #f87171;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.help-text {
+  font-size: 0.9rem;
+  color: #1e40af;
+}
+
+.help-text p {
+  margin: 8px 0;
+}
+
+.help-text strong {
+  color: #1e3a8a;
+}
+
+/* Notice Styles */
+.expired-notice,
+.email-failed-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 8px;
+  margin-top: 16px;
+}
+
+.expired-notice {
+  background: #f9fafb;
+  border: 1px solid #d1d5db;
+}
+
+.email-failed-notice {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.expired-icon,
+.failed-icon {
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+
+.expired-text h4,
+.failed-text h4 {
+  margin: 0 0 8px 0;
+  font-size: 1.1rem;
+}
+
+.expired-text {
+  color: #374151;
+}
+
+.failed-text {
+  color: #dc2626;
+}
+
+.expired-text p,
+.failed-text p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .verification-status {
+    padding: 16px;
+  }
+  
+  .status-indicator {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+  
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .transaction-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .action-buttons {
+    flex-direction: column;
+  }
+  
+  .btn {
+    justify-content: center;
+  }
+}
+
+/* Animation for time remaining */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.time-remaining {
+  animation: pulse 2s ease-in-out infinite;
+}

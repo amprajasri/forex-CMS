@@ -78,9 +78,9 @@ class EmailVerificationController {
 
       logger.info('Email verified', { userId: user.id, email: user.email });
 
-      // Redirect to frontend success page or return success response
+      // Redirect to standalone email verified page or return success response
       if (req.accepts('html')) {
-        return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:3000'}/email-verified`);
+        return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:3000'}/email-verified.html`);
       }
 
       res.json({

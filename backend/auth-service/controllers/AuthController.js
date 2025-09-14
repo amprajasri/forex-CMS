@@ -125,6 +125,16 @@ class AuthController {
         });
       }
 
+      // Check if email is verified
+      if (!user.email_verified) {
+        logger.warn(`Login attempt with unverified email: ${email}`);
+        return res.status(403).json({
+          success: false,
+          message: 'Please verify your email address before logging in. Check your email for the verification link.',
+          error: 'EMAIL_NOT_VERIFIED'
+        });
+      }
+
       // Clear failed attempts on successful login
       const { clearFailedAttempts } = require('../../shared/middleware');
       clearFailedAttempts(req, res, () => { });

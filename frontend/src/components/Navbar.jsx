@@ -3,7 +3,7 @@ import { Navbar as BootstrapNavbar, Nav, Container, NavDropdown } from 'react-bo
 import { LinkContainer } from 'react-router-bootstrap';
 import { useDispatch, useSelector } from 'react-redux';
 import { logoutUser } from '../store/slices/authSlice';
-import { FaUser, FaSignOutAlt, FaCreditCard, FaChartLine, FaHome } from 'react-icons/fa';
+import { FaUser, FaSignOutAlt, FaCreditCard, FaChartLine, FaHome, FaFileAlt } from 'react-icons/fa';
 
 const Navbar = () => {
   const dispatch = useDispatch();
@@ -92,6 +92,28 @@ const Navbar = () => {
               >
                 <FaChartLine className="me-1" />
                 Transactions
+              </Nav.Link>
+            </LinkContainer>
+            <LinkContainer to="/reports">
+              <Nav.Link
+                className="mx-3 fw-medium position-relative"
+                style={{
+                  color: '#333',
+                  fontSize: '1rem',
+                  transition: 'color 0.3s ease',
+                  textDecoration: 'none'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.color = '#4ecdc4';
+                  e.target.style.transform = 'translateY(-2px)';
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.color = '#333';
+                  e.target.style.transform = 'translateY(0)';
+                }}
+              >
+                <FaFileAlt className="me-1" />
+                Reports
               </Nav.Link>
             </LinkContainer>
           </Nav>

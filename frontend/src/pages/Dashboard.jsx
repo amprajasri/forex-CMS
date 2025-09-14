@@ -153,7 +153,35 @@ const Dashboard = () => {
     return ratePairs.slice(0, 4);
   };
 
+  // Format INR rates for scrolling ticker
+  const formatINRRates = (rates) => {
+    if (!rates || !Array.isArray(rates) || rates.length === 0) {
+      // Mock data for demonstration if no rates available
+      return [
+        { currency: 'USD', rate: '84.25', change: 0.15 },
+        { currency: 'EUR', rate: '91.47', change: -0.08 },
+        { currency: 'GBP', rate: '106.83', change: 0.23 },
+        { currency: 'JPY', rate: '0.56', change: -0.12 },
+        { currency: 'AUD', rate: '54.92', change: 0.18 },
+        { currency: 'CAD', rate: '61.73', change: 0.07 },
+        { currency: 'CHF', rate: '93.41', change: -0.05 },
+        { currency: 'CNY', rate: '11.78', change: 0.11 },
+        { currency: 'SGD', rate: '62.84', change: 0.09 },
+        { currency: 'AED', rate: '22.94', change: 0.16 }
+      ];
+    }
+
+    return rates
+      .filter(rate => rate.from_currency === 'INR' && rate.to_currency !== 'INR')
+      .map(rate => ({
+        currency: rate.to_currency,
+        rate: parseFloat(rate.rate).toFixed(2),
+        change: Math.random() > 0.5 ? Math.random() * 0.5 : -Math.random() * 0.5
+      }));
+  };
+
   const displayRates = formatExchangeRates(rates);
+  const inrRates = formatINRRates(rates);
 
   return (
     <div className="dashboard-container">
@@ -306,26 +334,20 @@ const Dashboard = () => {
                     <Spinner animation="border" size="sm" variant="primary" />
                     <span className="ms-2 text-muted">Loading rates...</span>
                   </div>
-                ) : displayRates.length > 0 ? (
-                  <Row>
-                    {displayRates.map((rate, index) => (
-                      <Col sm={6} md={3} key={index} className="mb-3">
-                        <div className="p-3 bg-light rounded">
-                          <div className="d-flex justify-content-between">
-                            <strong>{rate.pair}</strong>
-                            <span className={rate.change >= 0 ? 'text-success' : 'text-danger'}>
-                              {rate.change >= 0 ? <FaArrowUp /> : <FaArrowDown />}
-                              <span className="ms-1">{Math.abs(rate.change).toFixed(2)}%</span>
-                            </span>
-                          </div>
-                          <div className="h4 mb-0 text-primary">{rate.rate}</div>
-                        </div>
-                      </Col>
-                    ))}
-                  </Row>
                 ) : (
-                  <div className="text-center py-4 text-muted">
-                    <p>Exchange rates will appear here once available</p>
+                  <div className="ticker-container">
+                    <div className="ticker-content">
+                      {inrRates.concat(inrRates).concat(inrRates).map((rate, index) => (
+                        <div key={index} className="ticker-item">
+                          <span className="currency-pair">INR/{rate.currency}</span>
+                          <span className="rate-value">₹{rate.rate}</span>
+                          <span className={`rate-change ${rate.change >= 0 ? 'positive' : 'negative'}`}>
+                            {rate.change >= 0 ? <FaArrowUp /> : <FaArrowDown />}
+                            {Math.abs(rate.change).toFixed(2)}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </Card.Body>
