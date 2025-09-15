@@ -250,11 +250,9 @@ const Profile = () => {
       
       if (result.success) {
         toast.success('Profile report generated successfully');
-        await reportService.downloadReport(result.data.fileName);
-      } else {
-        toast.error('Failed to generate profile report');
       }
     } catch (error) {
+      console.error('Profile report error:', error);
       toast.error('Error downloading profile data: ' + error.message);
     }
   };

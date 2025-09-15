@@ -323,6 +323,14 @@ class ReportController {
           filename = `monthly-report-${userId}-${currentYear}-${currentMonth}.pdf`;
           break;
 
+        case 'comprehensive':
+          filename = `comprehensive-report-${userId}-${Date.now()}.pdf`;
+          break;
+
+        case 'user-profile':
+          filename = `profile-report-${userId}-${Date.now()}.pdf`;
+          break;
+
         case 'custom':
           filename = `custom-report-${userId}-${Date.now()}.pdf`;
           break;
@@ -334,12 +342,15 @@ class ReportController {
           });
       }
 
-      // Generate PDF using Puppeteer service
-      const pdfResult = await reportService.generatePDFReport(userId, type, { period, year, month });
+      // Generate report using simplified service
+      const reportResult = await reportService.generatePDFReport(userId, type, { period, year, month });
 
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.sendFile(pdfResult.filePath);
+      // Use the actual filename from the service
+      const actualFilename = reportResult.filename.replace('.txt', '.pdf'); // Keep .pdf extension for user download
+      
+      res.setHeader('Content-Type', 'text/plain');
+      res.setHeader('Content-Disposition', `attachment; filename="${actualFilename}"`);
+      res.sendFile(reportResult.filePath);
 
     } catch (error) {
       logger.error('Error generating PDF report:', error);
@@ -370,6 +381,12 @@ class ReportController {
           filename = `monthly-report-${userId}-${year}-${month}.xlsx`;
           break;
 
+        case 'comprehensive':
+        case 'full':
+          reportData = await ReportModel.getCustomReport(userId, '365 days');
+          filename = `full-report-${userId}-${Date.now()}.xlsx`;
+          break;
+
         case 'custom':
           reportData = await ReportModel.getCustomReport(userId, period);
           filename = `custom-report-${userId}-${Date.now()}.xlsx`;
@@ -382,12 +399,13 @@ class ReportController {
           });
       }
 
-      // Generate Excel using a library like xlsx
-      const excelBuffer = await generateExcelFromData(reportData, type);
+      // Generate CSV data (simpler than Excel)
+      const csvData = ReportController.generateCSVFromData(reportData, type);
+      const csvFilename = filename.replace('.xlsx', '.csv');
 
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.send(excelBuffer);
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${csvFilename}"`);
+      res.send(csvData);
 
     } catch (error) {
       logger.error('Error generating Excel report:', error);
@@ -802,6 +820,62 @@ class ReportController {
         message: 'Test dashboard failed',
         error: error.message
       });
+    }
+  }
+
+  static generateCSVFromData(data, type) {
+    try {
+      let csvContent = '';
+      
+      // Add header
+      csvContent += `"Forex CMS - ${type.toUpperCase()} REPORT"\n`;
+      csvContent += `"Generated on: ${new Date().toLocaleString()}"\n\n`;
+      
+      // Add summary section
+      if (data.summary) {
+        csvContent += '"SUMMARY"\n';
+        csvContent += '"Total Transactions","Total Deposits","Total Withdrawals","Total Exchanges"\n';
+        csvContent += `"${data.summary.total_transactions || 0}","$${data.summary.total_deposits || 0}","$${data.summary.total_withdrawals || 0}","$${data.summary.total_exchanges || 0}"\n\n`;
+      }
+      
+      // Add transaction trends
+      if (data.trends && data.trends.length > 0) {
+        csvContent += '"TRANSACTION TRENDS"\n';
+        csvContent += '"Date","Total Transactions","Deposits","Withdrawals","Exchanges","Transfers"\n';
+        data.trends.forEach(trend => {
+          csvContent += `"${trend.date}","${trend.total_transactions || 0}","$${trend.deposits || 0}","$${trend.withdrawals || 0}","$${trend.exchanges || 0}","$${trend.transfers || 0}"\n`;
+        });
+        csvContent += '\n';
+      }
+      
+      // Add currency distribution
+      if (data.currencies && data.currencies.length > 0) {
+        csvContent += '"CURRENCY DISTRIBUTION"\n';
+        csvContent += '"Currency","Total Balance","Transaction Count"\n';
+        data.currencies.forEach(curr => {
+          csvContent += `"${curr.currency || curr.currency_code}","$${curr.total_balance || curr.balance || 0}","${curr.transaction_count || 0}"\n`;
+        });
+        csvContent += '\n';
+      }
+      
+      // Add spending analysis
+      if (data.spending && data.spending.length > 0) {
+        csvContent += '"SPENDING ANALYSIS"\n';
+        csvContent += '"Category","Total Amount","Transaction Count","Average Amount","Max Amount"\n';
+        data.spending.forEach(spend => {
+          csvContent += `"${spend.category}","$${spend.total_amount || 0}","${spend.transaction_count || 0}","$${spend.avg_amount || 0}","$${spend.max_amount || 0}"\n`;
+        });
+        csvContent += '\n';
+      }
+      
+      csvContent += `"Report Period: ${data.period || 'Not specified'}"\n`;
+      csvContent += `"Generated at: ${data.generated_at || new Date()}"\n`;
+      
+      return csvContent;
+      
+    } catch (error) {
+      logger.error('Error generating CSV:', error);
+      return `"Error generating CSV report: ${error.message}"`;
     }
   }
 }

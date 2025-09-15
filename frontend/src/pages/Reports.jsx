@@ -220,14 +220,45 @@ const Reports = () => {
   const handleGeneratePDF = async (reportType) => {
     try {
       setIsLoading(true);
-      const result = await reportService.generatePDFReport(reportType, '30 days');
+      
+      // Determine the period based on report type
+      let period = '30 days';
+      if (reportType === 'weekly') {
+        period = '7 days';
+      } else if (reportType === 'monthly') {
+        period = '30 days';
+      } else if (reportType === 'comprehensive') {
+        period = '365 days'; // Full year for comprehensive report
+      }
+      
+      const result = await reportService.generatePDFReport(reportType, period);
       
       if (result.success) {
-        toast.success('PDF report generated successfully');
-        await reportService.downloadReport(result.data.fileName);
+        toast.success(`${reportType.charAt(0).toUpperCase() + reportType.slice(1)} report downloaded successfully!`);
       }
     } catch (error) {
-      toast.error(error.toString());
+      console.error('PDF generation error:', error);
+      toast.error(`Failed to generate ${reportType} report: ${error.toString()}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGenerateExcel = async (reportType) => {
+    try {
+      setIsLoading(true);
+      
+      // Determine the period based on report type
+      let period = '365 days'; // Full year for comprehensive Excel report
+      
+      const result = await reportService.generateExcelReport(reportType, period);
+      
+      if (result.success) {
+        toast.success('Full Excel report downloaded successfully!');
+      }
+    } catch (error) {
+      console.error('Excel generation error:', error);
+      toast.error(`Failed to generate Excel report: ${error.toString()}`);
     } finally {
       setIsLoading(false);
     }
@@ -409,15 +440,15 @@ const Reports = () => {
                 </Col>
                 <Col md={4} className="mb-3">
                   <Button 
-                    variant="outline-primary" 
-                    onClick={() => handleGeneratePDF('comprehensive')}
+                    variant="outline-success" 
+                    onClick={() => handleGenerateExcel('comprehensive')}
                     disabled={isLoading}
                     className="w-100 py-3 d-flex flex-column align-items-center justify-content-center report-btn"
                   >
                     <FaDownload className="mb-2" size={24} />
                     <div className="text-center">
-                      <div className="fw-semibold">Full Report</div>
-                      <small className="text-muted">All data in Excel format</small>
+                      <div className="fw-semibold">Full Report (Excel)</div>
+                      <small className="text-muted">All data in CSV format</small>
                     </div>
                   </Button>
                 </Col>

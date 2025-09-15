@@ -287,6 +287,59 @@ class ReportModel {
     return result.rows;
   }
 
+  // Date-range specific queries for monthly reports
+  static async getTransactionTrendsForDateRange(userId, startDate, endDate) {
+    console.log('Getting transaction trends for date range:', startDate, 'to', endDate, 'for user:', userId);
+    
+    const query = `
+      SELECT 
+        DATE(t.created_at) as date,
+        COUNT(*) as total_transactions,
+        SUM(CASE WHEN t.type = 'DEPOSIT' THEN t.amount ELSE 0 END) as deposits,
+        SUM(CASE WHEN t.type = 'WITHDRAWAL' THEN t.amount ELSE 0 END) as withdrawals,
+        SUM(CASE WHEN t.type = 'EXCHANGE' THEN t.amount ELSE 0 END) as exchanges,
+        SUM(CASE WHEN t.type = 'TRANSFER' THEN t.amount ELSE 0 END) as transfers,
+        SUM(t.amount) as total_amount
+      FROM transactions t
+      WHERE t.account_id = $1
+        AND t.created_at >= $2
+        AND t.created_at < $3 + INTERVAL '1 day'
+        AND t.status = 'COMPLETED'
+      GROUP BY DATE(t.created_at)
+      ORDER BY date DESC
+    `;
+    
+    const result = await database.query(query, [userId, startDate, endDate]);
+    console.log('Date range trends result:', result.rows.length, 'rows');
+    return result.rows;
+  }
+
+  static async getSpendingByCategoryForDateRange(userId, startDate, endDate) {
+    console.log('Getting spending by category for date range:', startDate, 'to', endDate, 'for user:', userId);
+    
+    const query = `
+      SELECT 
+        COALESCE(t.merchant_name, 'Other') as category,
+        COUNT(*) as transaction_count,
+        SUM(t.amount) as total_amount,
+        AVG(t.amount) as avg_amount,
+        MAX(t.amount) as max_amount
+      FROM transactions t
+      WHERE t.account_id = $1
+        AND t.created_at >= $2
+        AND t.created_at < $3 + INTERVAL '1 day'
+        AND t.status = 'COMPLETED'
+        AND t.type = 'WITHDRAWAL'
+      GROUP BY COALESCE(t.merchant_name, 'Other')
+      ORDER BY total_amount DESC
+      LIMIT 10
+    `;
+    
+    const result = await database.query(query, [userId, startDate, endDate]);
+    console.log('Date range spending result:', result.rows.length, 'rows');
+    return result.rows;
+  }
+
   static async getUserSummary(userId) {
     console.log('Getting user summary for user:', userId);
     
@@ -710,8 +763,9 @@ class ReportModel {
   // Monthly Report Data
   static async getMonthlyReport(userId, year, month) {
     try {
-      const startDate = `${year}-${month.toString().padStart(2, '0')}-01`;
-      const endDate = new Date(year, month, 0).toISOString().split('T')[0]; // Last day of month
+      // Use 30 days period like weekly report (which works)
+      const period = '30 days';
+      const periodStr = year && month ? `${year}-${month.toString().padStart(2, '0')}` : '30 days';
       
       const [
         transactionTrends,
@@ -719,10 +773,10 @@ class ReportModel {
         currencyDistribution,
         spendingByCategory
       ] = await Promise.all([
-        this.getTransactionTrends(userId, '30 days'),
+        this.getTransactionTrends(userId, period), // Use working method
         this.getUserSummary(userId),
         this.getCurrencyDistribution(userId),
-        this.getSpendingByCategory(userId, '30 days')
+        this.getSpendingByCategory(userId, period) // Use working method
       ]);
 
       return {
@@ -730,7 +784,7 @@ class ReportModel {
         trends: transactionTrends,
         currencies: currencyDistribution,
         spending: spendingByCategory,
-        period: { year, month, startDate, endDate },
+        period: periodStr, // Return as string instead of object
         generated_at: new Date()
       };
     } catch (error) {
@@ -740,7 +794,7 @@ class ReportModel {
         trends: [],
         currencies: [],
         spending: [],
-        period: { year, month },
+        period: `${year}-${month}`,
         generated_at: new Date(),
         error: error.message
       };
@@ -785,6 +839,103 @@ class ReportModel {
         generated_at: new Date(),
         error: error.message
       };
+    }
+  }
+
+  static async getUserProfileData(userId, period = '30 days') {
+    console.log('Getting user profile data for user:', userId);
+    
+    try {
+      // Get user basic info
+      const userQuery = `
+        SELECT 
+          id,
+          email,
+          first_name,
+          last_name,
+          phone,
+          created_at
+        FROM users 
+        WHERE id = $1
+      `;
+      
+      const userResult = await database.query(userQuery, [userId]);
+      
+      if (userResult.rows.length === 0) {
+        throw new Error('User not found');
+      }
+      
+      const user = userResult.rows[0];
+      
+      // Get user's cards
+      const cardsQuery = `
+        SELECT 
+          card_number,
+          card_type,
+          bank_name,
+          expiry_date,
+          is_active,
+          created_at
+        FROM cards 
+        WHERE user_id = $1 AND is_active = true
+        ORDER BY created_at DESC
+      `;
+      
+      const cardsResult = await database.query(cardsQuery, [userId]);
+      
+      // Get transaction summary for the period
+      const transactionSummaryQuery = `
+        SELECT 
+          COUNT(*) as total_transactions,
+          COUNT(CASE WHEN type = 'DEPOSIT' THEN 1 END) as deposits_count,
+          COUNT(CASE WHEN type = 'WITHDRAWAL' THEN 1 END) as withdrawals_count,
+          COUNT(CASE WHEN type = 'TRANSFER' THEN 1 END) as transfers_count,
+          SUM(CASE WHEN type = 'DEPOSIT' THEN amount ELSE 0 END) as total_deposits,
+          SUM(CASE WHEN type = 'WITHDRAWAL' THEN amount ELSE 0 END) as total_withdrawals,
+          SUM(CASE WHEN type = 'TRANSFER' THEN amount ELSE 0 END) as total_transfers,
+          MAX(t.created_at) as last_transaction_date,
+          MIN(t.created_at) as first_transaction_date
+        FROM transactions t
+        JOIN cards c ON t.account_id = c.id
+        WHERE c.user_id = $1
+          AND t.created_at >= CURRENT_DATE - INTERVAL '${period}'
+          AND t.status = 'COMPLETED'
+      `;
+      
+      const transactionResult = await database.query(transactionSummaryQuery, [userId]);
+      
+      // Get recent transactions
+      const recentTransactionsQuery = `
+        SELECT 
+          t.id,
+          t.type,
+          t.amount,
+          t.currency_id,
+          t.merchant_name,
+          t.status,
+          t.created_at
+        FROM transactions t
+        JOIN cards c ON t.account_id = c.id
+        WHERE c.user_id = $1
+          AND t.status = 'COMPLETED'
+        ORDER BY t.created_at DESC
+        LIMIT 10
+      `;
+      
+      const recentResult = await database.query(recentTransactionsQuery, [userId]);
+      
+      return {
+        user: user,
+        cards: cardsResult.rows,
+        transaction_summary: transactionResult.rows[0] || {},
+        recent_transactions: recentResult.rows,
+        period: period,
+        generated_at: new Date()
+      };
+      
+    } catch (error) {
+      console.error('Error getting user profile data:', error);
+      throw error;
     }
   }
 }

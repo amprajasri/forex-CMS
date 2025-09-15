@@ -72,13 +72,39 @@ const Login = () => {
     setValidated(true);
     setIsSubmitting(true);
 
+    // Check for empty fields first
+    if (!formData.email.trim() || !formData.password.trim()) {
+      setIsSubmitting(false);
+      if (!formData.email.trim() && !formData.password.trim()) {
+        showError('Missing Information', 'Please enter both your email and password to continue.');
+      } else if (!formData.email.trim()) {
+        showError('Email Required', 'Please enter your email address.');
+      } else {
+        showError('Password Required', 'Please enter your password.');
+      }
+      return;
+    }
+
     // Validate form
     const validation = validateForm(formData, true); // true for login form
     setFieldErrors(validation.errors);
 
     if (!validation.isValid) {
       setIsSubmitting(false);
-      showError('Validation Error', 'Please fix the errors below and try again');
+      
+      // Show specific validation errors
+      const errorMessages = Object.values(validation.errors).filter(Boolean);
+      if (errorMessages.length > 0) {
+        if (errorMessages.some(msg => msg.toLowerCase().includes('email'))) {
+          showError('Invalid Email', 'Please enter a valid email address.');
+        } else if (errorMessages.some(msg => msg.toLowerCase().includes('password'))) {
+          showError('Password Required', 'Please enter your password.');
+        } else {
+          showError('Validation Error', 'Please fix the errors below and try again');
+        }
+      } else {
+        showError('Validation Error', 'Please fill in all required fields correctly');
+      }
       return;
     }
 
@@ -95,20 +121,34 @@ const Login = () => {
         console.error('Login rejected:', result.payload);
         const errorMessage = result.payload || 'Invalid email or password';
         
-        // Show specific error message for unregistered email
+        // Handle specific error cases with detailed messages
         if (errorMessage.toLowerCase().includes('email is not registered')) {
           showError('Email Not Found', 'This email is not registered. Please sign up first or check your email address.');
-        } else if (errorMessage.toLowerCase().includes('verify your email')) {
+        } else if (errorMessage.toLowerCase().includes('verify your email') || errorMessage.toLowerCase().includes('email_not_verified')) {
           showError('Email Not Verified', 'Please verify your email address before logging in. Check your email for the verification link.');
         } else if (errorMessage.toLowerCase().includes('invalid email or password')) {
-          showError('Login Failed', 'Invalid email or password. Please check your credentials and try again.');
+          showError('Invalid Credentials', 'The email or password you entered is incorrect. Please check your credentials and try again.');
+        } else if (errorMessage.toLowerCase().includes('too many attempts')) {
+          showError('Account Temporarily Locked', 'Too many failed login attempts. Please wait 15 minutes before trying again.');
+        } else if (errorMessage.toLowerCase().includes('account locked') || errorMessage.toLowerCase().includes('account suspended')) {
+          showError('Account Locked', 'Your account has been temporarily locked. Please contact support or try again later.');
+        } else if (errorMessage.toLowerCase().includes('network') || errorMessage.toLowerCase().includes('connection')) {
+          showError('Connection Error', 'Unable to connect to the server. Please check your internet connection and try again.');
+        } else if (errorMessage.toLowerCase().includes('server error') || errorMessage.toLowerCase().includes('internal error')) {
+          showError('Server Error', 'The server is experiencing issues. Please try again in a few moments.');
         } else {
           showError('Login Failed', errorMessage);
         }
       }
     } catch (error) {
       console.error('Login error:', error);
-      showError('Login Error', 'An unexpected error occurred. Please try again.');
+      if (error.code === 'NETWORK_ERROR') {
+        showError('Network Error', 'Unable to connect to the server. Please check your internet connection and try again.');
+      } else if (error.message?.toLowerCase().includes('timeout')) {
+        showError('Request Timeout', 'The login request timed out. Please check your connection and try again.');
+      } else {
+        showError('Login Error', 'An unexpected error occurred during login. Please try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }

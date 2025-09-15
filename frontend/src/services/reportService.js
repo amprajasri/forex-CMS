@@ -102,10 +102,24 @@ const reportService = {
   generatePDFReport: async (reportType, period = '30 days') => {
     try {
       const response = await reportApi.post(`${REPORT_API_BASE_URL}/generate/pdf`, {
-        reportType,
+        type: reportType, // Changed from reportType to type to match backend
         period
+      }, {
+        responseType: 'blob' // Get the file directly as a blob
       });
-      return response.data;
+      
+      // Create blob link to download immediately
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      const fileName = `${reportType}-report-${new Date().toISOString().split('T')[0]}.txt`;
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      
+      return { success: true, fileName };
     } catch (error) {
       throw error.response?.data?.message || 'Failed to generate PDF report';
     }
@@ -166,6 +180,38 @@ const reportService = {
       return response.data;
     } catch (error) {
       throw error.response?.data?.message || 'Failed to fetch system analytics';
+    }
+  },
+
+  // Excel/CSV Report Generation
+  generateExcelReport: async (reportType, period = '30 days') => {
+    try {
+      const response = await reportApi.post(`${REPORT_API_BASE_URL}/excel`, {
+        type: reportType,
+        period: period
+      }, {
+        responseType: 'blob'
+      });
+
+      // Create blob and download
+      const blob = new Blob([response.data], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      
+      // Generate filename
+      const timestamp = new Date().toISOString().split('T')[0];
+      link.download = `${reportType}-report-${timestamp}.csv`;
+      
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      return { success: true };
+    } catch (error) {
+      console.error('Excel generation error:', error);
+      throw error.response?.data?.message || 'Failed to generate Excel report';
     }
   }
 };

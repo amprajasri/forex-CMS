@@ -27,7 +27,7 @@ const Register = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { isLoading, error, isAuthenticated } = useSelector((state) => state.auth);
-  const { showSuccess, showError, showWarning, ToastManager } = useToast();
+  const { showSuccess, showError, ToastManager } = useToast();
 
   useEffect(() => {
     // Only redirect to dashboard if user was already authenticated (not from registration)
@@ -81,13 +81,58 @@ const Register = () => {
     setValidated(true);
     setIsSubmitting(true);
 
+    // Check for empty required fields first
+    const requiredFields = ['firstName', 'lastName', 'email', 'password', 'confirmPassword'];
+    const emptyFields = requiredFields.filter(field => !formData[field].trim());
+    
+    if (emptyFields.length > 0) {
+      setIsSubmitting(false);
+      const fieldNames = emptyFields.map(field => {
+        switch(field) {
+          case 'firstName': return 'First Name';
+          case 'lastName': return 'Last Name';
+          case 'email': return 'Email';
+          case 'password': return 'Password';
+          case 'confirmPassword': return 'Confirm Password';
+          default: return field;
+        }
+      });
+      
+      if (emptyFields.length === 1) {
+        showError('Missing Information', `Please enter your ${fieldNames[0].toLowerCase()}.`);
+      } else {
+        showError('Missing Information', `Please fill in the following required fields: ${fieldNames.join(', ')}.`);
+      }
+      return;
+    }
+
     // Validate form
     const validation = validateForm(formData, false); // false for registration form
     setFieldErrors(validation.errors);
 
     if (!validation.isValid || !passwordMatch) {
       setIsSubmitting(false);
-      showError('Validation Error', 'Please fix the errors below and try again');
+      
+      // Show specific validation errors
+      const errorMessages = Object.values(validation.errors).filter(Boolean);
+      
+      if (!passwordMatch) {
+        showError('Password Mismatch', 'The passwords you entered do not match. Please make sure both password fields are identical.');
+      } else if (errorMessages.length > 0) {
+        if (errorMessages.some(msg => msg.toLowerCase().includes('email'))) {
+          showError('Invalid Email', 'Please enter a valid email address format (e.g., user@example.com).');
+        } else if (errorMessages.some(msg => msg.toLowerCase().includes('password'))) {
+          showError('Invalid Password', 'Password must be at least 8 characters long and contain uppercase, lowercase, numbers, and special characters.');
+        } else if (errorMessages.some(msg => msg.toLowerCase().includes('first name') || msg.toLowerCase().includes('last name'))) {
+          showError('Invalid Name', 'Please enter valid first and last names (only letters and spaces allowed).');
+        } else if (errorMessages.some(msg => msg.toLowerCase().includes('phone'))) {
+          showError('Invalid Phone', 'Please enter a valid phone number format.');
+        } else {
+          showError('Validation Error', 'Please fix the errors highlighted below and try again');
+        }
+      } else {
+        showError('Form Incomplete', 'Please fill in all required fields correctly');
+      }
       return;
     }
 
@@ -119,13 +164,46 @@ const Register = () => {
         });
       } else if (registerUser.rejected.match(resultAction)) {
         console.log('Registration rejected:', resultAction.payload);
-        showError('Registration Failed', resultAction.payload || 'Registration failed. Please try again.');
+        const errorMessage = resultAction.payload || 'Registration failed. Please try again.';
+        
+        // Handle specific registration error cases
+        if (errorMessage.toLowerCase().includes('user with this email already exists') || errorMessage.toLowerCase().includes('email already exists')) {
+          showError('Email Already Registered', 'This email address is already registered. Please use a different email or try logging in instead.');
+        } else if (errorMessage.toLowerCase().includes('password')) {
+          if (errorMessage.toLowerCase().includes('weak') || errorMessage.toLowerCase().includes('strength')) {
+            showError('Weak Password', 'Your password is too weak. Please use at least 8 characters with uppercase, lowercase, numbers, and special characters.');
+          } else {
+            showError('Password Error', errorMessage);
+          }
+        } else if (errorMessage.toLowerCase().includes('email') && errorMessage.toLowerCase().includes('invalid')) {
+          showError('Invalid Email', 'Please enter a valid email address format (e.g., user@example.com).');
+        } else if (errorMessage.toLowerCase().includes('phone')) {
+          showError('Invalid Phone Number', 'Please enter a valid phone number format.');
+        } else if (errorMessage.toLowerCase().includes('first name') || errorMessage.toLowerCase().includes('last name')) {
+          showError('Invalid Name', 'Please enter valid first and last names (only letters and spaces allowed).');
+        } else if (errorMessage.toLowerCase().includes('required')) {
+          showError('Missing Information', 'Please fill in all required fields to complete registration.');
+        } else if (errorMessage.toLowerCase().includes('validation')) {
+          showError('Validation Error', 'Please check your information and ensure all fields are filled correctly.');
+        } else if (errorMessage.toLowerCase().includes('server error') || errorMessage.toLowerCase().includes('internal error')) {
+          showError('Server Error', 'The server is experiencing issues. Please try registering again in a few moments.');
+        } else if (errorMessage.toLowerCase().includes('network') || errorMessage.toLowerCase().includes('connection')) {
+          showError('Connection Error', 'Unable to connect to the server. Please check your internet connection and try again.');
+        } else {
+          showError('Registration Failed', errorMessage);
+        }
         // Reset registration success flag if registration failed
         setRegistrationSuccess(false);
       }
     } catch (error) {
       console.error('Registration error:', error);
-      showError('Registration Error', 'An unexpected error occurred. Please try again.');
+      if (error.code === 'NETWORK_ERROR') {
+        showError('Network Error', 'Unable to connect to the server. Please check your internet connection and try again.');
+      } else if (error.message?.toLowerCase().includes('timeout')) {
+        showError('Request Timeout', 'The registration request timed out. Please check your connection and try again.');
+      } else {
+        showError('Registration Error', 'An unexpected error occurred during registration. Please try again.');
+      }
       // Reset registration success flag if registration failed
       setRegistrationSuccess(false);
     } finally {

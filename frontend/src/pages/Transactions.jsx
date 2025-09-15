@@ -26,7 +26,6 @@ import {
   FaDownload, 
   FaCreditCard,
   FaSearch,
-  FaPlusCircle,
   FaSync,
   FaMoneyBillWave,
   FaReceipt
@@ -162,7 +161,7 @@ const Transactions = () => {
         </Col>
       </Row>
 
-      {/* Refresh & New Transaction Buttons */}
+      {/* Refresh Button */}
       <Row className="mb-4">
         <Col className="d-flex justify-content-center gap-2">
           <Button 
@@ -173,14 +172,6 @@ const Transactions = () => {
           >
             <FaSync className="me-1" />
             Refresh
-          </Button>
-          <Button 
-            variant="primary" 
-            className="d-flex align-items-center"
-            onClick={() => setShowAddModal(true)}
-          >
-            <FaPlusCircle className="me-1" />
-            New Transaction
           </Button>
         </Col>
       </Row>

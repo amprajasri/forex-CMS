@@ -52,6 +52,12 @@ router.post('/generate/pdf',
   ReportController.generatePDFReport
 );
 
+// Excel Generation
+router.post('/excel', 
+  auth.authenticateToken,
+  ReportController.generateExcelReport
+);
+
 router.get('/download/:fileName', 
   auth.authenticateToken,
   ReportController.downloadReport

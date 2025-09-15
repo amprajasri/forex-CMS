@@ -15,7 +15,21 @@ export const loginUser = createAsyncThunk(
     } catch (error) {
       console.error('Auth slice - Login error:', error);
       console.error('Auth slice - Error response:', error.response?.data);
-      return rejectWithValue(error.response?.data?.message || 'Login failed');
+      
+      // Handle specific error cases
+      if (error.code === 'NETWORK_ERROR' || error.message?.includes('Network Error')) {
+        return rejectWithValue('Network connection error. Please check your internet connection.');
+      }
+      
+      if (error.response?.status === 429) {
+        return rejectWithValue('Too many login attempts. Please wait 15 minutes before trying again.');
+      }
+      
+      if (error.response?.status === 500) {
+        return rejectWithValue('Server error. Please try again in a few moments.');
+      }
+      
+      return rejectWithValue(error.response?.data?.message || 'Login failed. Please check your credentials.');
     }
   }
 );
@@ -29,12 +43,27 @@ export const registerUser = createAsyncThunk(
       return response.data.data;
     } catch (error) {
       console.error('Registration error details:', error.response);
+      
+      // Handle specific error cases
+      if (error.code === 'NETWORK_ERROR' || error.message?.includes('Network Error')) {
+        return rejectWithValue('Network connection error. Please check your internet connection.');
+      }
+      
+      if (error.response?.status === 429) {
+        return rejectWithValue('Too many registration attempts. Please wait before trying again.');
+      }
+      
+      if (error.response?.status === 500) {
+        return rejectWithValue('Server error. Please try again in a few moments.');
+      }
+      
       if (error.response?.data?.errors) {
         // Handle validation errors
         const errorMessages = error.response.data.errors.map(err => err.message).join(', ');
         return rejectWithValue(errorMessages);
       }
-      return rejectWithValue(error.response?.data?.message || 'Registration failed');
+      
+      return rejectWithValue(error.response?.data?.message || 'Registration failed. Please try again.');
     }
   }
 );
