@@ -22,8 +22,8 @@ const userRegistrationSchema = Joi.object({
     'string.max': 'Last name must not exceed 50 characters',
     'any.required': 'Last name is required'
   }),
-  phone: Joi.string().pattern(/^[\+]?[1-9][\d]{0,15}$/).optional().messages({
-    'string.pattern.base': 'Please provide a valid phone number'
+  phone: Joi.string().pattern(/^[2-9]\d{9}$/).optional().messages({
+    'string.pattern.base': 'Mobile number must be exactly 10 digits and cannot start with 0 or 1'
   })
 });
 
@@ -53,15 +53,15 @@ const userProfileUpdateSchema = Joi.object({
     'string.max': 'Last name must not exceed 50 characters',
     'any.required': 'Last name is required'
   }),
-  phone: Joi.string().pattern(/^[\+]?[1-9][\d]{0,15}$/).optional().allow('').messages({
-    'string.pattern.base': 'Please provide a valid phone number'
+  phone: Joi.string().pattern(/^[2-9]\d{9}$/).optional().allow('').messages({
+    'string.pattern.base': 'Mobile number must be exactly 10 digits and cannot start with 0 or 1'
   })
 });
 
 // Transaction validation schemas
 const transactionSchema = Joi.object({
   cardId: Joi.string().uuid().required(),
-  transactionType: Joi.string().valid('DEPOSIT', 'WITHDRAWAL', 'TRANSFER', 'EXCHANGE', 'LOAD', 'FEE').required(),
+  transactionType: Joi.string().valid('DEPOSIT', 'WITHDRAWAL', 'TRANSFER', 'EXCHANGE', 'FEE').required(),
   amount: Joi.number().positive().precision(2).required(),
   currencyId: Joi.string().uuid().required(),
   exchangeRate: Joi.number().positive().precision(6).optional(),
@@ -115,16 +115,21 @@ const reportSchema = Joi.object({
 // Generic validation middleware
 const validateRequest = (schema, property = 'body') => {
   return (req, res, next) => {
+    console.log('Validating request data:', req[property]);
+    
     const { error, value } = schema.validate(req[property], { 
       abortEarly: false,
       stripUnknown: true 
     });
 
     if (error) {
+      console.log('Validation failed:', error.details);
       const errors = error.details.map(detail => ({
         field: detail.path.join('.'),
         message: detail.message
       }));
+
+      console.log('Formatted validation errors:', errors);
 
       return res.status(400).json({
         success: false,

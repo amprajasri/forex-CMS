@@ -4,15 +4,16 @@ import { LinkContainer } from 'react-router-bootstrap';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../store/slices/authSlice';
-import { 
-  FaHome, 
-  FaExchangeAlt, 
-  FaCreditCard, 
-  FaUser, 
+import {
+  FaHome,
+  FaExchangeAlt,
+  FaCreditCard,
+  FaUser,
   FaSignOutAlt,
   FaBell,
   FaFileAlt
 } from 'react-icons/fa';
+import logo from '../WhatsApp_Image_2025-09-14_at_02.44.03_51162fea-removebg-preview.png';
 
 const Navigation = () => {
   const dispatch = useDispatch();
@@ -29,9 +30,19 @@ const Navigation = () => {
     <Navbar bg="dark" variant="dark" expand="lg" sticky="top">
       <Container>
         <LinkContainer to="/">
-          <Navbar.Brand>
-            <FaExchangeAlt className="me-2" />
-            Forex CMS
+          <Navbar.Brand className="d-flex align-items-center">
+            {/* Logo added here */}
+            <img
+              src={logo}
+              alt="Forex CMS Logo"
+              style={{
+                height: '60px',
+                marginRight: '15px',
+                objectFit: 'contain',
+                filter: 'brightness(1.1)'
+              }}
+            />
+            <span className="fw-bold text-light">Forex CMS</span>
           </Navbar.Brand>
         </LinkContainer>
         

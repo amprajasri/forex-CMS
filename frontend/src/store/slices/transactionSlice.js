@@ -1,7 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import transactionService from '../../services/transactionService';
 
-// Async thunks
 export const fetchTransactions = createAsyncThunk(
   'transactions/fetchTransactions',
   async (filters = {}, { rejectWithValue }) => {
@@ -22,6 +21,30 @@ export const fetchUserTransactions = createAsyncThunk(
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch user transactions');
+    }
+  }
+);
+
+export const exportUserTransactions = createAsyncThunk(
+  'transactions/exportUserTransactions',
+  async (filters = {}, { rejectWithValue }) => {
+    try {
+      const response = await transactionService.exportUserTransactions(filters);
+      
+      // Create blob and download file
+      const blob = new Blob([response.data], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `transactions_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      return { success: true };
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to export transactions');
     }
   }
 );
@@ -74,7 +97,7 @@ const initialState = {
   },
   filters: {
     cardId: null,
-    transactionType: null,
+    type: null,
     currencyId: null,
     startDate: null,
     endDate: null,
@@ -98,7 +121,7 @@ const transactionSlice = createSlice({
     clearFilters: (state) => {
       state.filters = {
         cardId: null,
-        transactionType: null,
+        type: null,
         currencyId: null,
         startDate: null,
         endDate: null,
@@ -140,11 +163,12 @@ const transactionSlice = createSlice({
       .addCase(fetchUserTransactions.fulfilled, (state, action) => {
         state.isLoading = false;
         state.transactions = action.payload.data?.transactions || [];
-        state.pagination = action.payload.data?.pagination || {
-          page: 1,
-          limit: 20,
-          total: 0,
-          totalPages: 0
+        const backendPagination = action.payload.data?.pagination || {};
+        state.pagination = {
+          page: backendPagination.page || 1,
+          limit: backendPagination.limit || 20,
+          total: backendPagination.total || 0,
+          pages: backendPagination.totalPages || 0 // Map totalPages to pages
         };
         state.error = null;
       })
@@ -194,6 +218,20 @@ const transactionSlice = createSlice({
         state.error = null;
       })
       .addCase(fetchTransactionSummary.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload;
+      })
+      
+      // Export user transactions
+      .addCase(exportUserTransactions.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(exportUserTransactions.fulfilled, (state) => {
+        state.isLoading = false;
+        state.error = null;
+      })
+      .addCase(exportUserTransactions.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
       });

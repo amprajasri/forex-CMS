@@ -8,7 +8,7 @@ class UserController {
   static async getProfile(req, res) {
     try {
       const user = await User.findById(req.user.id);
-      
+
       if (!user) {
         return res.status(404).json({
           success: false,
@@ -26,6 +26,7 @@ class UserController {
             lastName: user.last_name,
             phone: user.phone,
             role: user.role,
+            email_verified: user.email_verified || false,
             createdAt: user.created_at,
             updatedAt: user.updated_at
           }
@@ -93,10 +94,10 @@ class UserController {
   static async getAllUsers(req, res) {
     try {
       const { page = 1, limit = 10, role } = req.query;
-      
+
       const result = await User.getAllUsers(
-        parseInt(page), 
-        parseInt(limit), 
+        parseInt(page),
+        parseInt(limit),
         role
       );
 
@@ -119,9 +120,9 @@ class UserController {
   static async getUserById(req, res) {
     try {
       const { userId } = req.params;
-      
+
       const user = await User.findById(userId);
-      
+
       if (!user) {
         return res.status(404).json({
           success: false,
@@ -201,9 +202,9 @@ class UserController {
         });
       }
 
-      serviceLogger.info('User deactivated by admin', { 
-        targetUserId: userId, 
-        adminId: req.user.id 
+      serviceLogger.info('User deactivated by admin', {
+        targetUserId: userId,
+        adminId: req.user.id
       });
 
       res.json({
@@ -212,10 +213,10 @@ class UserController {
       });
 
     } catch (error) {
-      serviceLogger.error('Admin deactivate user error', { 
-        error: error.message, 
+      serviceLogger.error('Admin deactivate user error', {
+        error: error.message,
         targetUserId: req.params.userId,
-        adminId: req.user?.id 
+        adminId: req.user?.id
       });
       res.status(500).json({
         success: false,

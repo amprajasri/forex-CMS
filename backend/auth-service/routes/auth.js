@@ -1,6 +1,7 @@
 const express = require('express');
 const { validation, middleware } = require('../../shared');
 const AuthController = require('../controllers/AuthController');
+const EmailVerificationController = require('../controllers/EmailVerificationController');
 
 const router = express.Router();
 
@@ -25,6 +26,15 @@ router.post('/refresh-token', AuthController.refreshToken);
 
 // POST /api/auth/verify-token (for other services)
 router.post('/verify-token', AuthController.verifyToken);
+
+// Email Verification Routes
+router.post('/send-verification-email', EmailVerificationController.sendVerificationEmail);
+router.get('/verify-email/:token', EmailVerificationController.verifyEmail);
+router.get('/check-email-verified/:email', EmailVerificationController.checkVerificationStatus);
+
+// Password Reset Routes
+router.post('/request-password-reset', AuthController.requestPasswordReset);
+router.post('/reset-password', AuthController.resetPassword);
 
 // POST /api/auth/change-password (requires authentication)
 const { auth } = require('../../shared');

@@ -48,13 +48,17 @@ app.use((req, res, next) => {
 
 // Import routes
 const reconciliationRoutes = require('./routes/reconciliation');
+const enhancedReconciliationRoutes = require('./routes/enhanced-reconciliation');
 const reportRoutes = require('./routes/reports');
 const fileRoutes = require('./routes/files');
+const verificationRoutes = require('./routes/verification');
 
 // API routes
 app.use('/api/reconciliation', reconciliationRoutes);
+app.use('/api/enhanced-reconciliation', enhancedReconciliationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/files', fileRoutes);
+app.use('/api/verification', verificationRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -95,6 +99,11 @@ const initializeServices = async () => {
   try {
     database.initializeDatabase();
     serviceLogger.info('Database connected successfully');
+
+    // Initialize EmailVerificationService
+    const EmailVerificationService = require('./services/EmailVerificationService');
+    EmailVerificationService.initialize();
+    serviceLogger.info('Email verification service initialized');
 
     // Import and initialize reconciliation jobs
     const ReconciliationScheduler = require('./services/ReconciliationScheduler');

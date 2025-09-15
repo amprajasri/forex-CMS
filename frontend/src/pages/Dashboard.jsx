@@ -30,24 +30,9 @@ const Dashboard = () => {
     cardNumber: '',
     bankName: '',
     expiryDate: '',
-    currency: 'USD',
     dailyLimit: 10000,
     monthlyLimit: 100000
   });
-
-  // Available currencies
-  const availableCurrencies = [
-    { code: 'USD', name: 'US Dollar', symbol: '$' },
-    { code: 'EUR', name: 'Euro', symbol: '€' },
-    { code: 'GBP', name: 'British Pound', symbol: '£' },
-    { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
-    { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
-    { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$' },
-    { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
-    { code: 'JPY', name: 'Japanese Yen', symbol: '¥' },
-    { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
-    { code: 'AED', name: 'UAE Dirham', symbol: 'AED' }
-  ];
 
   useEffect(() => {
     dispatch(fetchExchangeRates());
@@ -61,8 +46,19 @@ const Dashboard = () => {
       setCards(response.data.data.cards || []);
       setError(null);
     } catch (err) {
-      setError('Failed to load cards');
       console.error('Error fetching cards:', err);
+      
+      // Handle specific error types
+      if (err.response?.status === 403) {
+        setError('Database connection issue. Please try again later or contact support.');
+      } else if (err.response?.status === 500) {
+        setError('Server error. Database may be temporarily unavailable.');
+      } else {
+        setError('Failed to load cards. Please check your connection.');
+      }
+      
+      // Set empty cards array so UI doesn't break
+      setCards([]);
     } finally {
       setIsLoadingCards(false);
     }
@@ -95,7 +91,6 @@ const Dashboard = () => {
         cardNumber: '',
         bankName: '',
         expiryDate: '',
-        currency: 'USD',
         dailyLimit: 10000,
         monthlyLimit: 100000
       });
@@ -158,7 +153,35 @@ const Dashboard = () => {
     return ratePairs.slice(0, 4);
   };
 
+  // Format INR rates for scrolling ticker
+  const formatINRRates = (rates) => {
+    if (!rates || !Array.isArray(rates) || rates.length === 0) {
+      // Mock data for demonstration if no rates available
+      return [
+        { currency: 'USD', rate: '84.25', change: 0.15 },
+        { currency: 'EUR', rate: '91.47', change: -0.08 },
+        { currency: 'GBP', rate: '106.83', change: 0.23 },
+        { currency: 'JPY', rate: '0.56', change: -0.12 },
+        { currency: 'AUD', rate: '54.92', change: 0.18 },
+        { currency: 'CAD', rate: '61.73', change: 0.07 },
+        { currency: 'CHF', rate: '93.41', change: -0.05 },
+        { currency: 'CNY', rate: '11.78', change: 0.11 },
+        { currency: 'SGD', rate: '62.84', change: 0.09 },
+        { currency: 'AED', rate: '22.94', change: 0.16 }
+      ];
+    }
+
+    return rates
+      .filter(rate => rate.from_currency === 'INR' && rate.to_currency !== 'INR')
+      .map(rate => ({
+        currency: rate.to_currency,
+        rate: parseFloat(rate.rate).toFixed(2),
+        change: Math.random() > 0.5 ? Math.random() * 0.5 : -Math.random() * 0.5
+      }));
+  };
+
   const displayRates = formatExchangeRates(rates);
+  const inrRates = formatINRRates(rates);
 
   return (
     <div className="dashboard-container">
@@ -263,15 +286,34 @@ const Dashboard = () => {
                   <div className="text-primary">
                     <FaWallet size={64} className="mb-3" />
                   </div>
-                  <h4 className="mt-3 fw-bold">No Cards Yet</h4>
-                  <p className="text-muted mb-4">Get started by adding your first forex card</p>
-                  <Button
-                    onClick={() => setShowAddCardModal(true)}
-                    className="btn-primary"
-                  >
-                    <FaPlus className="me-2" />
-                    Add Your First Card
-                  </Button>
+                  {error ? (
+                    <>
+                      <h4 className="mt-3 fw-bold">Service Temporarily Unavailable</h4>
+                      <p className="text-muted mb-4">
+                        We're experiencing database connectivity issues. Please try refreshing the page or check back later.
+                      </p>
+                      <Button
+                        onClick={fetchUserCards}
+                        variant="outline-primary"
+                        disabled={isLoadingCards}
+                      >
+                        <FaSync className={`me-2 ${isLoadingCards ? 'fa-spin' : ''}`} />
+                        Try Again
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <h4 className="mt-3 fw-bold">No Cards Yet</h4>
+                      <p className="text-muted mb-4">Get started by adding your first forex card</p>
+                      <Button
+                        onClick={() => setShowAddCardModal(true)}
+                        className="btn-primary"
+                      >
+                        <FaPlus className="me-2" />
+                        Add Your First Card
+                      </Button>
+                    </>
+                  )}
                 </Card.Body>
               </Card>
             </Col>
@@ -292,26 +334,20 @@ const Dashboard = () => {
                     <Spinner animation="border" size="sm" variant="primary" />
                     <span className="ms-2 text-muted">Loading rates...</span>
                   </div>
-                ) : displayRates.length > 0 ? (
-                  <Row>
-                    {displayRates.map((rate, index) => (
-                      <Col sm={6} md={3} key={index} className="mb-3">
-                        <div className="p-3 bg-light rounded">
-                          <div className="d-flex justify-content-between">
-                            <strong>{rate.pair}</strong>
-                            <span className={rate.change >= 0 ? 'text-success' : 'text-danger'}>
-                              {rate.change >= 0 ? <FaArrowUp /> : <FaArrowDown />}
-                              <span className="ms-1">{Math.abs(rate.change).toFixed(2)}%</span>
-                            </span>
-                          </div>
-                          <div className="h4 mb-0 text-primary">{rate.rate}</div>
-                        </div>
-                      </Col>
-                    ))}
-                  </Row>
                 ) : (
-                  <div className="text-center py-4 text-muted">
-                    <p>Exchange rates will appear here once available</p>
+                  <div className="ticker-container">
+                    <div className="ticker-content">
+                      {inrRates.concat(inrRates).concat(inrRates).map((rate, index) => (
+                        <div key={index} className="ticker-item">
+                          <span className="currency-pair">INR/{rate.currency}</span>
+                          <span className="rate-value">₹{rate.rate}</span>
+                          <span className={`rate-change ${rate.change >= 0 ? 'positive' : 'negative'}`}>
+                            {rate.change >= 0 ? <FaArrowUp /> : <FaArrowDown />}
+                            {Math.abs(rate.change).toFixed(2)}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </Card.Body>
@@ -371,23 +407,6 @@ const Dashboard = () => {
                     required
                     className="py-2 rounded-lg"
                   />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label className="fw-semibold">Default Currency</Form.Label>
-                  <Form.Select
-                    value={newCard.currency}
-                    onChange={(e) => setNewCard({ ...newCard, currency: e.target.value })}
-                    required
-                    className="py-2 rounded-lg"
-                  >
-                    {availableCurrencies.map((currency) => (
-                      <option key={currency.code} value={currency.code}>
-                        {currency.code} - {currency.name} ({currency.symbol})
-                      </option>
-                    ))}
-                  </Form.Select>
                 </Form.Group>
               </Col>
             </Row>

@@ -7,6 +7,8 @@ import { getUserProfile } from './store/slices/authSlice';
 
 // Bootstrap CSS
 import 'bootstrap/dist/css/bootstrap.min.css';
+// React Toastify CSS
+import 'react-toastify/dist/ReactToastify.css';
 
 // Pages
 import Home from './pages/Home';
@@ -16,10 +18,12 @@ import Features from './pages/Features';
 import ContactUs from './pages/ContactUs';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
 import CardDetails from './pages/CardDetails';
+import Reports from './pages/Reports';
 
 // Components
 import Navbar from './components/Navbar';
@@ -27,6 +31,7 @@ import PublicNavbar from './components/PublicNavbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/LoadingSpinner';
 import Footer from './components/Footer';
+import { ToastContainer } from 'react-toastify';
 
 
 import './App.css';
@@ -77,11 +82,15 @@ function AppContent() {
           {/* Auth routes */}
           <Route
             path="/login"
-            element={!isAuthenticated ? <Login /> : <Navigate to="/dashboard" />}
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
           />
           <Route
             path="/register"
-            element={!isAuthenticated ? <Register /> : <Navigate to="/dashboard" />}
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <Register />}
+          />
+          <Route
+            path="/forgot-password"
+            element={isAuthenticated ? <Navigate to="/dashboard" /> : <ForgotPasswordPage />}
           />
 
           {/* Protected routes */}
@@ -117,6 +126,14 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <Reports />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Catch all route */}
           <Route
@@ -126,6 +143,18 @@ function AppContent() {
             }
           />
         </Routes>
+        {!isAuthenticated && <Footer />}
+        <ToastContainer 
+          position="top-right"
+          autoClose={5000}
+          hideProgressBar={false}
+          newestOnTop={false}
+          closeOnClick
+          rtl={false}
+          pauseOnFocusLoss
+          draggable
+          pauseOnHover
+        />
       </div>
     </Router>
   );

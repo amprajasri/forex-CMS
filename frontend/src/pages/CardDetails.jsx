@@ -827,7 +827,6 @@ const CardDetails = () => {
                   >
                     <option value="DEPOSIT">Deposit</option>
                     <option value="WITHDRAWAL">Withdrawal</option>
-                    <option value="LOAD">Load Money</option>
                   </Form.Select>
                 </Form.Group>
               </Col>

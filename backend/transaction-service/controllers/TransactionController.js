@@ -49,7 +49,7 @@ class TransactionController {
 
       // Update card balance using the existing card instance
       // Determine operation based on transaction type
-      const operation = ['DEPOSIT', 'LOAD'].includes(transactionType) ? 'ADD' : 'SUBTRACT';
+      const operation = ['DEPOSIT'].includes(transactionType) ? 'ADD' : 'SUBTRACT';
       await card.updateBalance(currencyId, parseFloat(amount), operation);
 
       serviceLogger.info('Transaction created successfully', { 
@@ -252,6 +252,75 @@ class TransactionController {
       res.status(500).json({
         success: false,
         message: 'Failed to fetch user transactions',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async exportUserTransactions(req, res) {
+    try {
+      const userId = req.user.id;
+      
+      // For export, we want all transactions without pagination
+      const filters = {
+        ...req.query,
+        page: 1,
+        limit: 10000 // Large limit to get all transactions
+      };
+
+      const result = await Transaction.findByUserId(userId, filters);
+      const transactions = result.transactions;
+
+      // Create CSV content
+      const csvHeaders = [
+        'Date',
+        'Card Number',
+        'Bank',
+        'Type',
+        'Amount',
+        'Currency',
+        'Merchant',
+        'Description',
+        'Status',
+        'Reference Number'
+      ].join(',');
+
+      const csvRows = transactions.map(transaction => [
+        new Date(transaction.created_at).toLocaleDateString(),
+        `****${transaction.card_number?.slice(-4) || '****'}`,
+        transaction.bank_name || 'N/A',
+        transaction.type,
+        transaction.amount,
+        transaction.currency_code || 'USD',
+        transaction.merchant_name || 'N/A',
+        `"${(transaction.description || '').replace(/"/g, '""')}"`, // Escape quotes in CSV
+        transaction.status,
+        transaction.reference_number || 'N/A'
+      ].join(','));
+
+      const csvContent = [csvHeaders, ...csvRows].join('\n');
+
+      // Set response headers for CSV download
+      const filename = `transactions_${new Date().toISOString().split('T')[0]}.csv`;
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'no-cache');
+
+      serviceLogger.info('User transactions exported successfully', { 
+        userId,
+        transactionCount: transactions.length
+      });
+
+      res.send(csvContent);
+
+    } catch (error) {
+      serviceLogger.error('Export user transactions error', { 
+        error: error.message, 
+        userId: req.user?.id
+      });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to export transactions',
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
     }

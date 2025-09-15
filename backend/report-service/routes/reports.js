@@ -3,40 +3,108 @@ const router = express.Router();
 const ReportController = require('../controllers/ReportController');
 const { auth } = require('../../shared');
 
-// Generate transaction report
+// DEBUG ROUTE - Remove in production
+router.get('/debug', ReportController.debugTransactions);
+
+// TEST ROUTE - Remove after testing
+router.get('/test-dashboard', ReportController.testDashboard);
+
+// Dashboard Analytics Routes
+router.get('/dashboard', 
+  auth.authenticateToken,
+  ReportController.getDashboardData
+);
+
+router.get('/trends/transactions', 
+  auth.authenticateToken,
+  ReportController.getTransactionTrends
+);
+
+router.get('/distribution/currency', 
+  auth.authenticateToken,
+  ReportController.getCurrencyDistribution
+);
+
+router.get('/analysis/spending', 
+  auth.authenticateToken,
+  ReportController.getSpendingAnalysis
+);
+
+router.get('/comparison/monthly', 
+  auth.authenticateToken,
+  ReportController.getMonthlyComparison
+);
+
+// User Profile Reports
+router.get('/profile', 
+  auth.authenticateToken,
+  ReportController.getUserProfileReport
+);
+
+router.get('/transactions/history', 
+  auth.authenticateToken,
+  ReportController.getTransactionHistory
+);
+
+// PDF Generation
+router.post('/generate/pdf', 
+  auth.authenticateToken,
+  ReportController.generatePDFReport
+);
+
+// Excel Generation
+router.post('/excel', 
+  auth.authenticateToken,
+  ReportController.generateExcelReport
+);
+
+router.get('/download/:fileName', 
+  auth.authenticateToken,
+  ReportController.downloadReport
+);
+
+// Email Reports
+router.post('/email/send', 
+  auth.authenticateToken,
+  ReportController.sendEmailReport
+);
+
+// Exchange Rate Analytics
+router.get('/exchange-rates/analysis', 
+  auth.authenticateToken,
+  ReportController.getExchangeRateAnalysis
+);
+
+// Admin Routes
+router.get('/admin/system-analytics', 
+  auth.authenticateToken,
+  ReportController.getSystemAnalytics
+);
+
+// Legacy Routes (for backward compatibility)
 router.get('/transactions', 
   auth.authenticateToken,
   ReportController.generateTransactionReport
 );
 
-// Generate balance report
 router.get('/balances', 
   auth.authenticateToken,
   ReportController.generateBalanceReport
 );
 
-// Generate usage analytics
 router.get('/analytics', 
   auth.authenticateToken,
   ReportController.generateAnalyticsReport
 );
 
-// Generate card usage report
 router.get('/card-usage', 
   auth.authenticateToken,
   ReportController.generateCardUsageReport
 );
 
-// Get available report types
 router.get('/types', 
   auth.authenticateToken,
   ReportController.getReportTypes
-);
-
-// Download generated report
-router.get('/download/:reportId', 
-  auth.authenticateToken,
-  ReportController.downloadReport
 );
 
 module.exports = router;

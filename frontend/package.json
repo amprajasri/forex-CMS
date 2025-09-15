@@ -1,5 +1,5 @@
 {
-  "name": "frontend",
+  "name": "forex-cms-frontend",
   "version": "0.1.0",
   "private": true,
   "dependencies": {
@@ -12,8 +12,10 @@
     "bootstrap": "^5.3.7",
     "chart.js": "^4.5.0",
     "date-fns": "^4.1.0",
+    "firebase": "^12.2.1",
     "react": "^19.1.1",
     "react-bootstrap": "^2.10.10",
+    "react-bootstrap-icons": "^1.11.6",
     "react-chartjs-2": "^5.3.0",
     "react-dom": "^19.1.1",
     "react-icons": "^5.5.0",
@@ -21,6 +23,7 @@
     "react-router-bootstrap": "^0.26.3",
     "react-router-dom": "^7.8.2",
     "react-scripts": "5.0.1",
+    "react-toastify": "^11.0.5",
     "web-vitals": "^2.1.4"
   },
   "scripts": {

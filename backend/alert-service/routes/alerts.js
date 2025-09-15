@@ -63,4 +63,25 @@ router.post('/test',
   AlertController.testAlert
 );
 
+// Alert scheduler management endpoints
+router.post('/trigger/spending-check', 
+  auth.authenticateToken,
+  AlertController.triggerSpendingCheck
+);
+
+router.post('/trigger/expiry-check', 
+  auth.authenticateToken,
+  AlertController.triggerExpiryCheck
+);
+
+router.get('/scheduler/status', 
+  auth.authenticateToken,
+  AlertController.getSchedulerStatus
+);
+
+router.post('/cleanup', 
+  auth.authenticateToken,
+  AlertController.cleanupAlerts
+);
+
 module.exports = router;

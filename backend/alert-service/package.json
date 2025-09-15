@@ -20,7 +20,8 @@
     "axios": "^1.5.0",
     "socket.io": "^4.7.4",
     "nodemailer": "^6.9.7",
-    "twilio": "^4.19.0"
+    "twilio": "^4.19.0",
+    "node-cron": "^3.0.2"
   },
   "devDependencies": {
     "jest": "^29.6.2",

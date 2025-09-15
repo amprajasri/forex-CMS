@@ -46,6 +46,19 @@ const transactionService = {
     });
     return api.get(`/transactions/user?${params.toString()}`);
   },
+
+  // Export user transactions to CSV
+  exportUserTransactions: (filters = {}) => {
+    const params = new URLSearchParams();
+    Object.keys(filters).forEach(key => {
+      if (filters[key] !== null && filters[key] !== undefined) {
+        params.append(key, filters[key]);
+      }
+    });
+    return api.get(`/transactions/user/export?${params.toString()}`, {
+      responseType: 'blob' // Important for file download
+    });
+  },
   
   getTransactionById: (id) => api.get(`/transactions/${id}`),
   

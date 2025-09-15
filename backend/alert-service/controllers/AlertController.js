@@ -345,6 +345,79 @@ class AlertController {
       res.status(500).json({ error: 'Failed to send test alert' });
     }
   }
+
+  // Manual alert triggers and scheduler management
+  static async triggerSpendingCheck(req, res) {
+    try {
+      const AlertSchedulerService = require('../services/AlertSchedulerService');
+      const result = await AlertSchedulerService.triggerSpendingLimitCheck();
+      
+      res.json({
+        success: true,
+        message: result.message
+      });
+    } catch (error) {
+      serviceLogger.error('Error triggering spending check:', error);
+      res.status(500).json({ 
+        success: false,
+        error: 'Failed to trigger spending check'
+      });
+    }
+  }
+
+  static async triggerExpiryCheck(req, res) {
+    try {
+      const AlertSchedulerService = require('../services/AlertSchedulerService');
+      const result = await AlertSchedulerService.triggerCardExpiryCheck();
+      
+      res.json({
+        success: true,
+        message: result.message
+      });
+    } catch (error) {
+      serviceLogger.error('Error triggering expiry check:', error);
+      res.status(500).json({ 
+        success: false,
+        error: 'Failed to trigger expiry check'
+      });
+    }
+  }
+
+  static async getSchedulerStatus(req, res) {
+    try {
+      const AlertSchedulerService = require('../services/AlertSchedulerService');
+      const status = AlertSchedulerService.getSchedulerStatus();
+      
+      res.json({
+        success: true,
+        data: status
+      });
+    } catch (error) {
+      serviceLogger.error('Error getting scheduler status:', error);
+      res.status(500).json({ 
+        success: false,
+        error: 'Failed to get scheduler status'
+      });
+    }
+  }
+
+  static async cleanupAlerts(req, res) {
+    try {
+      const AlertSchedulerService = require('../services/AlertSchedulerService');
+      const result = await AlertSchedulerService.triggerCleanupTasks();
+      
+      res.json({
+        success: true,
+        message: result.message
+      });
+    } catch (error) {
+      serviceLogger.error('Error triggering cleanup:', error);
+      res.status(500).json({ 
+        success: false,
+        error: 'Failed to trigger cleanup'
+      });
+    }
+  }
 }
 
 module.exports = AlertController;

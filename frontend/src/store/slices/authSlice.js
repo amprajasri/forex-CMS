@@ -6,14 +6,30 @@ export const loginUser = createAsyncThunk(
   'auth/login',
   async (credentials, { rejectWithValue }) => {
     try {
+      console.log('Auth slice - Attempting login with:', credentials.email);
       const response = await authService.login(credentials);
-      console.log('Login response:', response.data);
+      console.log('Auth slice - Login response:', response.data);
       localStorage.setItem('token', response.data.data.tokens.accessToken);
       localStorage.setItem('refreshToken', response.data.data.tokens.refreshToken);
       return response.data.data;
     } catch (error) {
-      console.error('Login error:', error);
-      return rejectWithValue(error.response?.data?.message || 'Login failed');
+      console.error('Auth slice - Login error:', error);
+      console.error('Auth slice - Error response:', error.response?.data);
+      
+      // Handle specific error cases
+      if (error.code === 'NETWORK_ERROR' || error.message?.includes('Network Error')) {
+        return rejectWithValue('Network connection error. Please check your internet connection.');
+      }
+      
+      if (error.response?.status === 429) {
+        return rejectWithValue('Too many login attempts. Please wait 15 minutes before trying again.');
+      }
+      
+      if (error.response?.status === 500) {
+        return rejectWithValue('Server error. Please try again in a few moments.');
+      }
+      
+      return rejectWithValue(error.response?.data?.message || 'Login failed. Please check your credentials.');
     }
   }
 );
@@ -23,11 +39,31 @@ export const registerUser = createAsyncThunk(
   async (userData, { rejectWithValue }) => {
     try {
       const response = await authService.register(userData);
-      localStorage.setItem('token', response.data.data.tokens.accessToken);
-      localStorage.setItem('refreshToken', response.data.data.tokens.refreshToken);
+      // Don't store tokens - user should login manually after registration
       return response.data.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Registration failed');
+      console.error('Registration error details:', error.response);
+      
+      // Handle specific error cases
+      if (error.code === 'NETWORK_ERROR' || error.message?.includes('Network Error')) {
+        return rejectWithValue('Network connection error. Please check your internet connection.');
+      }
+      
+      if (error.response?.status === 429) {
+        return rejectWithValue('Too many registration attempts. Please wait before trying again.');
+      }
+      
+      if (error.response?.status === 500) {
+        return rejectWithValue('Server error. Please try again in a few moments.');
+      }
+      
+      if (error.response?.data?.errors) {
+        // Handle validation errors
+        const errorMessages = error.response.data.errors.map(err => err.message).join(', ');
+        return rejectWithValue(errorMessages);
+      }
+      
+      return rejectWithValue(error.response?.data?.message || 'Registration failed. Please try again.');
     }
   }
 );
@@ -134,9 +170,16 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(loginUser.rejected, (state, action) => {
+        console.log('Auth slice - Login rejected:', action.payload);
         state.isLoading = false;
         state.error = action.payload;
         state.isAuthenticated = false;
+        state.user = null;
+        state.token = null;
+        state.refreshToken = null;
+        // Clear tokens from localStorage on failed login
+        localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
       })
       
       // Register
@@ -146,10 +189,11 @@ const authSlice = createSlice({
       })
       .addCase(registerUser.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.user = action.payload.user;
-        state.token = action.payload.tokens.accessToken;
-        state.refreshToken = action.payload.tokens.refreshToken;
-        state.isAuthenticated = true;
+        // Don't set authentication state - user should login manually
+        state.user = null;
+        state.token = null;
+        state.refreshToken = null;
+        state.isAuthenticated = false;
         state.error = null;
       })
       .addCase(registerUser.rejected, (state, action) => {

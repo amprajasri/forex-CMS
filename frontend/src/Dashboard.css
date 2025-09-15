@@ -191,3 +191,88 @@
 .rounded-lg {
   border-radius: 12px !important;
 }
+
+/* Currency Ticker Styles */
+.ticker-container {
+  overflow: hidden;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-top: 1px solid #dee2e6;
+  position: relative;
+  height: 80px;
+  display: flex;
+  align-items: center;
+}
+
+.ticker-content {
+  display: flex;
+  animation: scroll-left 120s linear infinite;
+  white-space: nowrap;
+  padding: 0 20px;
+}
+
+.ticker-item {
+  display: inline-flex;
+  align-items: center;
+  background: white;
+  border-radius: 25px;
+  padding: 12px 20px;
+  margin-right: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e3e6ea;
+  min-width: 200px;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ticker-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.currency-pair {
+  font-weight: 700;
+  color: #495057;
+  margin-right: 15px;
+  font-size: 14px;
+}
+
+.rate-value {
+  font-weight: 600;
+  color: #007bff;
+  margin-right: 15px;
+  font-size: 16px;
+}
+
+.rate-change {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 12px;
+  gap: 4px;
+}
+
+.rate-change.positive {
+  color: #28a745;
+}
+
+.rate-change.negative {
+  color: #dc3545;
+}
+
+.ticker-header {
+  background: linear-gradient(135deg, #007bff 0%, #0056b3 100%) !important;
+  border-radius: 8px 8px 0 0;
+}
+
+@keyframes scroll-left {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-33.33%);
+  }
+}
+
+/* Pause animation on hover */
+.ticker-container:hover .ticker-content {
+  animation-play-state: paused;
+}
