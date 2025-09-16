@@ -3,13 +3,16 @@ import { Toast, ToastContainer } from 'react-bootstrap';
 import { FaCheckCircle, FaExclamationTriangle, FaInfoCircle } from 'react-icons/fa';
 
 const ToastNotification = ({ show, onClose, type = 'info', title, message, autoHide = true, delay = 5000 }) => {
+  console.log('ToastNotification props:', { show, type, title, message, autoHide, delay });
   const [showToast, setShowToast] = useState(show);
 
   useEffect(() => {
+    console.log('ToastNotification useEffect - show changed to:', show);
     setShowToast(show);
   }, [show]);
 
   const handleClose = () => {
+    console.log('ToastNotification handleClose called');
     setShowToast(false);
     if (onClose) onClose();
   };
@@ -72,27 +75,40 @@ const ToastNotification = ({ show, onClose, type = 'info', title, message, autoH
 
 // Toast Manager Component
 const ToastManager = ({ toasts, removeToast }) => {
+  console.log('ToastManager rendering with toasts:', toasts);
+  console.log('Number of toasts:', toasts.length);
+  
   return (
     <ToastContainer
       position="top-end"
       className="position-fixed"
-      style={{ top: '20px', right: '20px', zIndex: 9999 }}
+      style={{ 
+        top: '20px', 
+        right: '20px', 
+        zIndex: 9999
+      }}
     >
-      {toasts.map((toast) => (
-        <ToastNotification
-          key={toast.id}
-          show={toast.show}
-          type={toast.type}
-          title={toast.title}
-          message={toast.message}
-          autoHide={toast.autoHide}
-          delay={toast.delay}
-          onClose={() => removeToast(toast.id)}
-        />
-      ))}
+      {toasts.map((toast) => {
+        console.log('Rendering toast:', toast);
+        return (
+          <ToastNotification
+            key={toast.id}
+            show={toast.show}
+            type={toast.type}
+            title={toast.title}
+            message={toast.message}
+            autoHide={toast.autoHide}
+            delay={toast.delay}
+            onClose={() => removeToast(toast.id)}
+          />
+        );
+      })}
     </ToastContainer>
   );
 };
+
+// Export the ToastManager component
+export { ToastManager };
 
 // Custom hook for managing toasts
 export const useToast = () => {

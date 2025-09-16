@@ -45,8 +45,8 @@ app.get('/health', middleware.healthCheck);
 app.use('/api/exchange-rates', exchangeRateRoutes);
 app.use('/api/currencies', currencyRoutes);
 
-// Schedule rate updates every 5 minutes
-cron.schedule('*/5 * * * *', async () => {
+// Schedule rate updates once daily at 6:00 AM
+cron.schedule('0 6 * * *', async () => {
   try {
     serviceLogger.info('Starting scheduled exchange rate update');
     await ExchangeRateService.updateAllRates();
@@ -54,6 +54,8 @@ cron.schedule('*/5 * * * *', async () => {
   } catch (error) {
     serviceLogger.error('Scheduled rate update failed', { error: error.message });
   }
+}, {
+  timezone: process.env.TIMEZONE || 'UTC'
 });
 
 // Error handling

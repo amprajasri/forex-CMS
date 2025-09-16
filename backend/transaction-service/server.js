@@ -17,6 +17,9 @@ const balanceRoutes = require('./routes/balances');
 // Import services
 const AuthService = require('./services/AuthService');
 
+// Import verification middleware
+const { verificationMiddleware, checkPendingVerifications } = require('./middleware/TransactionVerificationMiddleware');
+
 const app = express();
 const PORT = process.env.PORT || 3002;
 const SERVICE_NAME = 'transaction-service';
@@ -69,10 +72,10 @@ const authenticateRequest = async (req, res, next) => {
 // Health check
 app.get('/health', middleware.healthCheck);
 
-// API routes
-app.use('/api/transactions', authenticateRequest, transactionRoutes);
-app.use('/api/cards', authenticateRequest, cardRoutes);
-app.use('/api/balances', authenticateRequest, balanceRoutes);
+// API routes with verification middleware
+app.use('/api/transactions', authenticateRequest, verificationMiddleware, transactionRoutes);
+app.use('/api/cards', authenticateRequest, verificationMiddleware, cardRoutes); // Include verification for card loading
+app.use('/api/balances', authenticateRequest, checkPendingVerifications, balanceRoutes);
 
 // Error handling
 app.use(logger.errorLogger(SERVICE_NAME));

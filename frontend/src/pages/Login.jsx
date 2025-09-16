@@ -5,9 +5,11 @@ import { useDispatch, useSelector } from 'react-redux';
 import { loginUser, clearError } from '../store/slices/authSlice';
 import { FaEnvelope, FaLock, FaCreditCard, FaEye, FaEyeSlash } from 'react-icons/fa';
 import { validateField, validateForm } from '../utils/validation';
-import { useToast } from '../components/ToastNotification';
+import { useToastContext } from '../contexts/ToastContext';
 
 const Login = () => {
+  console.log('Login component mounting/rendering');
+  
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -21,7 +23,15 @@ const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isLoading, isAuthenticated } = useSelector((state) => state.auth);
-  const { showSuccess, showError, ToastManager } = useToast();
+  const { showSuccess, showError } = useToastContext();
+
+  // Debug: Track component lifecycle
+  useEffect(() => {
+    console.log('Login component mounted');
+    return () => {
+      console.log('Login component unmounting');
+    };
+  }, []);
 
   // Get registration success message from navigation state
   const registrationMessage = location.state?.message;
@@ -29,9 +39,17 @@ const Login = () => {
 
   useEffect(() => {
     // Only redirect when user becomes authenticated
-    if (isAuthenticated) {
-      console.log('User is authenticated, redirecting to dashboard');
+    console.log('Auth state changed - isAuthenticated:', isAuthenticated);
+    console.log('Current location:', window.location.pathname);
+    
+    // Only redirect if we're still on the login page and user is authenticated
+    if (isAuthenticated && window.location.pathname === '/login') {
+      console.log('User is authenticated and on login page, redirecting to dashboard');
       navigate('/dashboard', { replace: true });
+    } else if (isAuthenticated) {
+      console.log('User is authenticated but not on login page, no redirect needed');
+    } else {
+      console.log('User is not authenticated, staying on login page');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, navigate]);
@@ -69,6 +87,10 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    e.stopPropagation(); // Prevent event bubbling
+    
+    console.log('Form submitted - preventing default and stopping propagation');
+    
     setValidated(true);
     setIsSubmitting(true);
 
@@ -112,6 +134,8 @@ const Login = () => {
       console.log('Dispatching login action with:', formData);
       const result = await dispatch(loginUser(formData));
       console.log('Login dispatch result:', result);
+      console.log('Login result type:', result.type);
+      console.log('Login result payload:', result.payload);
 
       if (result.type === 'auth/login/fulfilled') {
         console.log('Login successful, navigating to dashboard');
@@ -120,15 +144,21 @@ const Login = () => {
       } else if (result.type === 'auth/login/rejected') {
         console.error('Login rejected:', result.payload);
         const errorMessage = result.payload || 'Invalid email or password';
+        console.log('Processing error message:', errorMessage);
         
         // Handle specific error cases with detailed messages
         if (errorMessage.toLowerCase().includes('email is not registered')) {
+          console.log('Showing email not found error');
           showError('Email Not Found', 'This email is not registered. Please sign up first or check your email address.');
         } else if (errorMessage.toLowerCase().includes('verify your email') || errorMessage.toLowerCase().includes('email_not_verified')) {
+          console.log('Showing email not verified error');
           showError('Email Not Verified', 'Please verify your email address before logging in. Check your email for the verification link.');
         } else if (errorMessage.toLowerCase().includes('invalid email or password')) {
-          showError('Invalid Credentials', 'The email or password you entered is incorrect. Please check your credentials and try again.');
+          console.log('Showing invalid credentials error');
+          const toastId = showError('Invalid Credentials', 'The email or password you entered is incorrect. Please check your credentials and try again.');
+          console.log('showError returned toast ID:', toastId);
         } else if (errorMessage.toLowerCase().includes('too many attempts')) {
+          console.log('Showing account locked error');
           showError('Account Temporarily Locked', 'Too many failed login attempts. Please wait 15 minutes before trying again.');
         } else if (errorMessage.toLowerCase().includes('account locked') || errorMessage.toLowerCase().includes('account suspended')) {
           showError('Account Locked', 'Your account has been temporarily locked. Please contact support or try again later.');
@@ -137,8 +167,12 @@ const Login = () => {
         } else if (errorMessage.toLowerCase().includes('server error') || errorMessage.toLowerCase().includes('internal error')) {
           showError('Server Error', 'The server is experiencing issues. Please try again in a few moments.');
         } else {
+          console.log('Showing generic login failed error');
           showError('Login Failed', errorMessage);
         }
+      } else {
+        console.log('Unexpected login result type:', result.type);
+        showError('Login Error', 'An unexpected error occurred during login. Please try again.');
       }
     } catch (error) {
       console.error('Login error:', error);
@@ -156,7 +190,6 @@ const Login = () => {
 
   return (
     <>
-      <ToastManager />
       <Container fluid className="vh-100 bg-light">
       <Row className="h-100 justify-content-center align-items-center">
         <Col md={6} lg={4}>

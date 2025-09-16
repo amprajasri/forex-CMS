@@ -28,4 +28,7 @@ router.post('/:cardId/currencies', CardController.addCurrencyToCard);
 // GET /api/cards/:cardId/balances - Get card balances
 router.get('/:cardId/balances', CardController.getCardBalances);
 
+// POST /api/cards/:cardId/load - Load card balance (create deposit transaction)
+router.post('/:cardId/load', CardController.loadCardBalance);
+
 module.exports = router;

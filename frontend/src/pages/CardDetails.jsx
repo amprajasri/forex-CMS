@@ -163,6 +163,23 @@ const CardDetails = () => {
     }));
   };
 
+  // Function to get appropriate badge variant for transaction status
+  const getStatusVariant = (status) => {
+    switch (status) {
+      case 'COMPLETED':
+        return 'success';
+      case 'PENDING':
+        return 'warning';
+      case 'FAILED':
+      case 'CANCELLED':
+        return 'danger';
+      case 'REVERSED':
+        return 'secondary';
+      default:
+        return 'secondary';
+    }
+  };
+
   // Handle opening top-up modal
   const handleTopUpClick = (balance) => {
     setTopUpData({
@@ -327,7 +344,34 @@ const CardDetails = () => {
       };
 
       console.log('Sending transaction data:', transactionData);
-      await transactionService.createTransaction(transactionData);
+      const response = await transactionService.createTransaction(transactionData);
+      
+      // Check if transaction requires verification (status 202)
+      if (response.status === 202 && response.data.data?.requires_verification) {
+        // Show verification required message instead of closing modal
+        setTransactionError({
+          type: 'verification_required',
+          title: 'Email Verification Required',
+          message: response.data.message,
+          instruction: response.data.data.instruction,
+          details: `Transaction ID: ${response.data.data.transaction_id}`
+        });
+        
+        // Clear the form but keep modal open to show verification message
+        setNewTransaction({
+          type: 'DEPOSIT',
+          amount: '',
+          currencyId: '',
+          merchantName: '',
+          description: ''
+        });
+        
+        // Don't close the modal, let user see the verification message
+        console.log('Verification required response:', response.data);
+        return;
+      }
+      
+      // Normal successful transaction - close modal and refresh
       setShowAddTransactionModal(false);
       setTransactionError(null);
       setNewTransaction({
@@ -535,7 +579,12 @@ const CardDetails = () => {
                         <td>{transaction.currency_code}</td>
                         <td>{transaction.merchant_name || '-'}</td>
                         <td>
-                          <Badge bg="success">Completed</Badge>
+                          <Badge 
+                            bg={getStatusVariant(transaction.status)}
+                            className="px-2 py-1"
+                          >
+                            {transaction.status}
+                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -812,8 +861,27 @@ const CardDetails = () => {
         <Form onSubmit={handleAddTransaction}>
           <Modal.Body>
             {transactionError && (
-              <Alert variant="danger" className="mb-3">
-                {transactionError}
+              <Alert 
+                variant={
+                  (transactionError && typeof transactionError === 'object' && transactionError.type === 'verification_required') 
+                    ? 'warning' 
+                    : 'danger'
+                } 
+                className="mb-3"
+              >
+                {typeof transactionError === 'object' ? (
+                  <div>
+                    <Alert.Heading className="h6">{transactionError.title}</Alert.Heading>
+                    <p className="mb-2">{transactionError.message}</p>
+                    <small className="text-muted">
+                      {transactionError.instruction}
+                      <br />
+                      {transactionError.details}
+                    </small>
+                  </div>
+                ) : (
+                  transactionError
+                )}
               </Alert>
             )}
             <Row>
@@ -887,11 +955,25 @@ const CardDetails = () => {
           </Modal.Body>
           <Modal.Footer>
             <Button variant="secondary" onClick={() => setShowAddTransactionModal(false)}>
-              {balances.length === 0 ? 'Close' : 'Cancel'}
+              {balances.length === 0 ? 'Close' : 
+               (transactionError && typeof transactionError === 'object' && transactionError.type === 'verification_required') 
+                 ? 'Close' : 'Cancel'}
             </Button>
-            {balances.length > 0 && (
+            {balances.length > 0 && !(transactionError && typeof transactionError === 'object' && transactionError.type === 'verification_required') && (
               <Button variant="primary" type="submit">
                 Add Transaction
+              </Button>
+            )}
+            {transactionError && typeof transactionError === 'object' && transactionError.type === 'verification_required' && (
+              <Button 
+                variant="info" 
+                onClick={() => {
+                  setShowAddTransactionModal(false);
+                  setTransactionError(null);
+                  fetchCardDetails(); // Refresh to show pending transaction
+                }}
+              >
+                OK, Check Email
               </Button>
             )}
           </Modal.Footer>

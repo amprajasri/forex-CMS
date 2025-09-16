@@ -171,6 +171,35 @@ services:
       timeout: 10s
       retries: 3
 
+  # Chatbot Service
+  chatbot-service:
+    build:
+      context: ./backend/chatbot-service
+      dockerfile: Dockerfile
+    container_name: forex-cms-chatbot
+    environment:
+      - NODE_ENV=production
+      - PORT=5006
+      - CHATBOT_PORT=5006
+      - DATABASE_URL=postgresql://neondb_owner:password@ep-xxxx.ap-southeast-1.aws.neon.tech/forexCard?sslmode=require
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - FRONTEND_URL=http://localhost:3000
+      - LOG_LEVEL=info
+    ports:
+      - "5006:5006"
+    depends_on:
+      - redis
+      - auth-service
+    networks:
+      - forex-cms-network
+    volumes:
+      - chatbot_logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   # Frontend
   frontend:
     build:
@@ -188,6 +217,7 @@ services:
       - exchange-rate-service
       - report-service
       - alert-service
+      - chatbot-service
     networks:
       - forex-cms-network
 
@@ -208,12 +238,14 @@ services:
       - exchange-rate-service
       - report-service
       - alert-service
+      - chatbot-service
     networks:
       - forex-cms-network
 
 volumes:
   # postgres_data:  # Commented out since using Neon PostgreSQL Cloud
   report_files:
+  chatbot_logs:
 
 networks:
   forex-cms-network:

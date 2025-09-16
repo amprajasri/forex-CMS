@@ -89,9 +89,37 @@ class CardController {
 
     } catch (error) {
       serviceLogger.error('Create card error', { error: error.message, userId: req.user?.id });
-      res.status(500).json({
+      
+      // Handle specific database constraint errors
+      let errorMessage = 'Failed to create forex card';
+      let statusCode = 500;
+      
+      if (error.message) {
+        // Check for specific constraint violations
+        if (error.message.includes('chk_expiry_future')) {
+          errorMessage = 'Card expiry date must be in the future. Please select a date after today.';
+          statusCode = 400;
+        } else if (error.message.includes('duplicate key value') && error.message.includes('card_number')) {
+          errorMessage = 'This card number already exists in the system.';
+          statusCode = 409;
+        } else if (error.message.includes('invalid input syntax') && error.message.includes('date')) {
+          errorMessage = 'Invalid date format. Please use a valid date format.';
+          statusCode = 400;
+        } else if (error.message.includes('check constraint') && error.message.includes('daily_limit')) {
+          errorMessage = 'Daily limit must be a positive number.';
+          statusCode = 400;
+        } else if (error.message.includes('check constraint') && error.message.includes('monthly_limit')) {
+          errorMessage = 'Monthly limit must be a positive number.';
+          statusCode = 400;
+        } else if (error.message.includes('foreign key constraint')) {
+          errorMessage = 'Invalid user or currency reference.';
+          statusCode = 400;
+        }
+      }
+      
+      res.status(statusCode).json({
         success: false,
-        message: 'Failed to create forex card',
+        message: errorMessage,
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
     }
@@ -295,6 +323,67 @@ class CardController {
       res.status(500).json({
         success: false,
         message: 'Failed to fetch card balances',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+
+  static async loadCardBalance(req, res) {
+    try {
+      const userId = req.user.id;
+      const { cardId } = req.params;
+      const { amount, currency } = req.body;
+
+      serviceLogger.info('Card load balance request', { 
+        userId, 
+        cardId, 
+        amount, 
+        currency 
+      });
+
+      // Validate required fields
+      if (!amount || !currency) {
+        return res.status(400).json({
+          success: false,
+          message: 'Missing required fields: amount, currency'
+        });
+      }
+
+      // Validate card belongs to user
+      const card = await ForexCard.findById(cardId);
+      if (!card || card.user_id !== userId) {
+        return res.status(404).json({
+          success: false,
+          message: 'Card not found or does not belong to user'
+        });
+      }
+
+      // Instead of directly updating balance, create a transaction
+      // This will go through the verification middleware if needed
+      const TransactionController = require('./TransactionController');
+      
+      // Modify request to create a deposit transaction
+      req.body = {
+        cardId: cardId,
+        transactionType: 'DEPOSIT',
+        amount: parseFloat(amount),
+        currencyId: currency,
+        merchantName: 'Card Load',
+        description: `Card balance load - ${amount} ${currency}`
+      };
+
+      // Forward to transaction creation which includes verification middleware
+      return await TransactionController.createTransaction(req, res);
+
+    } catch (error) {
+      serviceLogger.error('Load card balance error', { 
+        error: error.message, 
+        userId: req.user?.id,
+        cardId: req.params?.cardId 
+      });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to load card balance',
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
     }

@@ -52,6 +52,7 @@ const enhancedReconciliationRoutes = require('./routes/enhanced-reconciliation')
 const reportRoutes = require('./routes/reports');
 const fileRoutes = require('./routes/files');
 const verificationRoutes = require('./routes/verification');
+const transactionVerificationRoutes = require('./routes/transaction-verification');
 
 // API routes
 app.use('/api/reconciliation', reconciliationRoutes);
@@ -59,6 +60,7 @@ app.use('/api/enhanced-reconciliation', enhancedReconciliationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/files', fileRoutes);
 app.use('/api/verification', verificationRoutes);
+app.use('/api/transaction-verification', transactionVerificationRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -105,10 +107,20 @@ const initializeServices = async () => {
     EmailVerificationService.initialize();
     serviceLogger.info('Email verification service initialized');
 
+    // Initialize TransactionVerificationService
+    const TransactionVerificationService = require('./services/TransactionVerificationService');
+    TransactionVerificationService.initialize();
+    serviceLogger.info('Transaction verification service initialized');
+
     // Import and initialize reconciliation jobs
     const ReconciliationScheduler = require('./services/ReconciliationScheduler');
     ReconciliationScheduler.start();
     serviceLogger.info('Reconciliation scheduler started');
+
+    // Initialize verification scheduler
+    const VerificationScheduler = require('./services/VerificationScheduler');
+    VerificationScheduler.start();
+    serviceLogger.info('Verification scheduler started');
 
   } catch (error) {
     serviceLogger.error('Failed to initialize services', { error: error.message });

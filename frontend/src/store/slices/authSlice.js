@@ -7,6 +7,7 @@ export const loginUser = createAsyncThunk(
   async (credentials, { rejectWithValue }) => {
     try {
       console.log('Auth slice - Attempting login with:', credentials.email);
+      console.log('Auth slice - Making API call to auth service...');
       const response = await authService.login(credentials);
       console.log('Auth slice - Login response:', response.data);
       localStorage.setItem('token', response.data.data.tokens.accessToken);
@@ -15,21 +16,28 @@ export const loginUser = createAsyncThunk(
     } catch (error) {
       console.error('Auth slice - Login error:', error);
       console.error('Auth slice - Error response:', error.response?.data);
+      console.error('Auth slice - Error status:', error.response?.status);
+      console.error('Auth slice - Error message:', error.message);
       
       // Handle specific error cases
       if (error.code === 'NETWORK_ERROR' || error.message?.includes('Network Error')) {
+        console.log('Auth slice - Network error detected');
         return rejectWithValue('Network connection error. Please check your internet connection.');
       }
       
       if (error.response?.status === 429) {
+        console.log('Auth slice - Rate limit error detected');
         return rejectWithValue('Too many login attempts. Please wait 15 minutes before trying again.');
       }
       
       if (error.response?.status === 500) {
+        console.log('Auth slice - Server error detected');
         return rejectWithValue('Server error. Please try again in a few moments.');
       }
       
-      return rejectWithValue(error.response?.data?.message || 'Login failed. Please check your credentials.');
+      const errorMessage = error.response?.data?.message || 'Login failed. Please check your credentials.';
+      console.log('Auth slice - Returning error message:', errorMessage);
+      return rejectWithValue(errorMessage);
     }
   }
 );
@@ -96,14 +104,19 @@ export const checkAuthStatus = createAsyncThunk(
   'auth/checkStatus',
   async (_, { rejectWithValue }) => {
     try {
+      console.log('Auth slice - checkAuthStatus: Starting check...');
       const token = localStorage.getItem('token');
       if (!token) {
+        console.log('Auth slice - checkAuthStatus: No token found');
         return rejectWithValue('No token found');
       }
       
+      console.log('Auth slice - checkAuthStatus: Token found, calling getProfile...');
       const response = await authService.getProfile();
+      console.log('Auth slice - checkAuthStatus: Profile response:', response.data);
       return response.data.data;
     } catch (error) {
+      console.error('Auth slice - checkAuthStatus: Error:', error);
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
       return rejectWithValue(error.response?.data?.message || 'Authentication failed');
@@ -245,12 +258,15 @@ const authSlice = createSlice({
         state.isLoading = true;
       })
       .addCase(checkAuthStatus.fulfilled, (state, action) => {
+        console.log('Auth slice - checkAuthStatus fulfilled:', action.payload);
         state.isLoading = false;
         state.user = action.payload.user;
         state.isAuthenticated = true;
         state.error = null;
+        console.log('Auth slice - User set to:', state.user);
       })
       .addCase(checkAuthStatus.rejected, (state, action) => {
+        console.log('Auth slice - checkAuthStatus rejected:', action.payload);
         state.isLoading = false;
         state.isAuthenticated = false;
         state.user = null;
