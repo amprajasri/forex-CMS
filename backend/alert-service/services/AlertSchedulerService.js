@@ -15,10 +15,10 @@ class AlertSchedulerService {
 
     this.serviceLogger.info('Initializing alert scheduler service');
     
-    // Schedule spending limit checks - runs every hour
+    // Schedule spending limit checks - runs once daily
     this.scheduleSpendingLimitChecks();
     
-    // Schedule card expiry checks - runs twice daily
+    // Schedule card expiry checks - runs once daily
     this.scheduleCardExpiryChecks();
     
     // Schedule cleanup of old alert tracking records - runs daily
@@ -28,10 +28,10 @@ class AlertSchedulerService {
     this.serviceLogger.info('Alert scheduler service initialized successfully');
   }
 
-  // Schedule spending limit checks every hour
+  // Schedule spending limit checks once daily
   static scheduleSpendingLimitChecks() {
-    // Run every hour at minute 0
-    cron.schedule('0 * * * *', async () => {
+    // Run daily at 9:00 AM
+    cron.schedule('0 9 * * *', async () => {
       try {
         this.serviceLogger.info('Starting scheduled spending limit check');
         await SpendingAlertService.checkAllSpendingLimits();
@@ -43,13 +43,13 @@ class AlertSchedulerService {
       timezone: process.env.TIMEZONE || 'UTC'
     });
 
-    this.serviceLogger.info('Scheduled spending limit checks (every hour)');
+    this.serviceLogger.info('Scheduled spending limit checks (daily at 9:00 AM)');
   }
 
-  // Schedule card expiry checks twice daily
+  // Schedule card expiry checks once daily
   static scheduleCardExpiryChecks() {
-    // Run at 8:00 AM and 6:00 PM daily
-    cron.schedule('0 8,18 * * *', async () => {
+    // Run daily at 8:00 AM
+    cron.schedule('0 8 * * *', async () => {
       try {
         this.serviceLogger.info('Starting scheduled card expiry check');
         await CardExpiryAlertService.checkAllCardExpiries();
@@ -61,7 +61,7 @@ class AlertSchedulerService {
       timezone: process.env.TIMEZONE || 'UTC'
     });
 
-    this.serviceLogger.info('Scheduled card expiry checks (8:00 AM and 6:00 PM daily)');
+    this.serviceLogger.info('Scheduled card expiry checks (daily at 8:00 AM)');
   }
 
   // Schedule cleanup of old alert tracking records

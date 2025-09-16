@@ -7,6 +7,8 @@ import { getUserProfile } from './store/slices/authSlice';
 
 // Bootstrap CSS
 import 'bootstrap/dist/css/bootstrap.min.css';
+// Font Awesome CSS
+import '@fortawesome/fontawesome-free/css/all.min.css';
 // React Toastify CSS
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -31,6 +33,7 @@ import PublicNavbar from './components/PublicNavbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/LoadingSpinner';
 import Footer from './components/Footer';
+import Chatbot from './components/Chatbot/Chatbot';
 import { ToastContainer } from 'react-toastify';
 
 
@@ -144,6 +147,10 @@ function AppContent() {
           />
         </Routes>
         {!isAuthenticated && <Footer />}
+        
+        {/* Chatbot - Only show when user is authenticated */}
+        {isAuthenticated && <Chatbot />}
+        
         <ToastContainer 
           position="top-right"
           autoClose={5000}

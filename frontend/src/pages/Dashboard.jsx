@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Container, Row, Col, Card, Button, Modal, Form, Spinner, Alert } from 'react-bootstrap';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchExchangeRates } from '../store/slices/exchangeSlice';
+import { checkAuthStatus } from '../store/slices/authSlice';
 import {
   FaExchangeAlt,
   FaPlus,
@@ -19,6 +20,11 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const { rates, isLoading: ratesLoading, lastUpdated } = useSelector((state) => state.exchange);
+
+  // Debug: Log user object to see its structure
+  console.log('Dashboard - User object:', user);
+  console.log('Dashboard - User firstName:', user?.firstName);
+  console.log('Dashboard - All user properties:', Object.keys(user || {}));
 
   const [cards, setCards] = useState([]);
   const [isLoadingCards, setIsLoadingCards] = useState(true);
@@ -37,7 +43,13 @@ const Dashboard = () => {
   useEffect(() => {
     dispatch(fetchExchangeRates());
     fetchUserCards();
-  }, [dispatch]);
+    
+    // Force fetch user profile if user is null but token exists
+    if (!user && localStorage.getItem('token')) {
+      console.log('Dashboard - No user data but token exists, fetching user profile...');
+      dispatch(checkAuthStatus());
+    }
+  }, [dispatch, user]);
 
   const fetchUserCards = async () => {
     try {
@@ -190,7 +202,7 @@ const Dashboard = () => {
         <Container>
           <Row className="align-items-center">
             <Col md={6}>
-              <h1 className="welcome-text">Welcome back, {user?.firstName}!</h1>
+              <h1 className="welcome-text">Welcome back, {user?.firstName || user?.name || user?.email?.split('@')[0] || 'User'}!</h1>
               <p className="subtitle">Here's your forex cards overview</p>
             </Col>
             <Col md={6} className="text-md-end">

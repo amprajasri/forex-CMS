@@ -26,23 +26,46 @@ import { getUnreadCount } from './store/slices/alertSlice';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
 
-function App() {
+function AppContent() {
+  console.log('🔴 AppContent rendering...');
   const dispatch = useDispatch();
-  const { isAuthenticated, isLoading } = useSelector((state) => state.auth);
+  const { isAuthenticated, isLoading, user, token } = useSelector((state) => state.auth);
+  
+  console.log('🔴 App.jsx - Auth state:', { isAuthenticated, user: !!user, token: !!token });
+  
   const isResetPasswordPage = window.location.pathname === '/reset-password';
+  const isLoginPage = window.location.pathname === '/login';
+  const isRegisterPage = window.location.pathname === '/register';
+  const isForgotPasswordPage = window.location.pathname === '/forgot-password';
+  
+  const isPublicPage = isResetPasswordPage || isLoginPage || isRegisterPage || isForgotPasswordPage;
 
   // Always call useEffect, but conditionally dispatch
   useEffect(() => {
-    if (!isResetPasswordPage) {
-      dispatch(checkAuthStatus());
+    if (!isPublicPage) {
+      console.log('App - Checking auth status for protected page');
+      console.log('App - Current auth state:', { isAuthenticated, user: !!user, token: !!token });
+      
+      // Call checkAuthStatus if we have a token but no user data
+      if (token && !user) {
+        console.log('App - Token exists but no user data, calling checkAuthStatus');
+        dispatch(checkAuthStatus());
+      } else if (!token) {
+        console.log('App - No token, calling checkAuthStatus anyway');
+        dispatch(checkAuthStatus());
+      } else {
+        console.log('App - User data already exists, skipping checkAuthStatus');
+      }
+    } else {
+      console.log('App - Skipping auth check for public page:', window.location.pathname);
     }
-  }, [dispatch, isResetPasswordPage]);
+  }, [dispatch, isPublicPage, token, user, isAuthenticated]);
 
   useEffect(() => {
-    if (isAuthenticated && !isResetPasswordPage) {
+    if (isAuthenticated && !isPublicPage) {
       dispatch(getUnreadCount());
     }
-  }, [dispatch, isAuthenticated, isResetPasswordPage]);
+  }, [dispatch, isAuthenticated, isPublicPage]);
 
   // Early return for reset password page - completely bypass all auth logic
   if (isResetPasswordPage) {
@@ -105,9 +128,37 @@ function App() {
             <Route path="*" element={<Navigate to="/login" />} />
           </Routes>
         </main>
+        
+        {/* Chatbot - Only show when user is authenticated */}
+        {console.log('🔴 App.jsx - About to render chatbot, isAuthenticated:', isAuthenticated)}
+        {isAuthenticated && (
+          <div style={{
+            position: 'fixed',
+            bottom: '20px',
+            right: '20px',
+            width: '60px',
+            height: '60px',
+            backgroundColor: '#2c3e50',
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'white',
+            fontSize: '24px',
+            cursor: 'pointer',
+            zIndex: 1000
+          }}>
+            💬
+          </div>
+        )}
       </div>
     </Router>
   );
+}
+
+function App() {
+  console.log('🔴 App rendering...');
+  return <AppContent />;
 }
 
 export default App;
