@@ -259,9 +259,6 @@ class AuthController {
         });
       }
 
-      // Debug log before password comparison
-            });
-
       // Verify current password
       const passwordToCheck = user.passwordHash || user.password_hash;
       if (!passwordToCheck) {
