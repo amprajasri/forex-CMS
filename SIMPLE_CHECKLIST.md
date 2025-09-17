@@ -37,7 +37,7 @@
 ### Run the Script:
 - [ ] Open PowerShell as Administrator
 - [ ] Type: `cd "D:\Source Codes\Forex-CMS"`
-- [ ] Type: `.\deploy-to-azure-neon.ps1`
+- [ ] Type: `.\deploy-to-azure-neon-fixed.ps1`
 - [ ] Enter the information when asked
 - [ ] Wait 15-20 minutes (don't close PowerShell!)
 

@@ -25,10 +25,10 @@ function Write-ColorOutput {
     $Host.UI.RawUI.ForegroundColor = $originalColor
 }
 
-function Write-Status { Write-ColorOutput "✅ $args" "Green" }
-function Write-Info { Write-ColorOutput "ℹ️  $args" "Cyan" }
-function Write-Warning { Write-ColorOutput "⚠️  $args" "Yellow" }
-function Write-Error { Write-ColorOutput "❌ $args" "Red" }
+function Write-Status { Write-ColorOutput "[SUCCESS] $args" "Green" }
+function Write-Info { Write-ColorOutput "[INFO] $args" "Cyan" }
+function Write-Warning { Write-ColorOutput "[WARNING] $args" "Yellow" }
+function Write-Error { Write-ColorOutput "[ERROR] $args" "Red" }
 
 function Show-Help {
     Write-Output @"
@@ -44,11 +44,11 @@ OPTIONS:
     -Help                   Show this help message
 
 FEATURES:
-    ✅ Uses your existing Neon database
-    ✅ Creates Redis cache for sessions
-    ✅ Sets up Azure Key Vault for secrets
-    ✅ Deploys all microservices to Container Apps
-    ✅ Configures auto-scaling and health checks
+    * Uses your existing Neon database
+    * Creates Redis cache for sessions
+    * Sets up Azure Key Vault for secrets
+    * Deploys all microservices to Container Apps
+    * Configures auto-scaling and health checks
 
 EXAMPLES:
     .\deploy-to-azure-neon.ps1
@@ -102,7 +102,7 @@ function Get-UserSecrets {
     Write-Info "Please provide the following configuration for your Neon database deployment:"
     
     # Neon database connection string
-    Write-Warning "⚠️  Your Neon database connection string should look like:"
+    Write-Warning "Your Neon database connection string should look like:"
     Write-Output "   postgresql://username:password@host/database?sslmode=require"
     Write-Output ""
     
@@ -145,7 +145,7 @@ function New-AzureResources {
     az group create --name $ResourceGroup --location $Location --output table
     
     # NOTE: Skipping PostgreSQL server creation - using Neon database
-    Write-Status "✅ Skipping PostgreSQL creation - using your Neon database"
+    Write-Status "Skipping PostgreSQL creation - using your Neon database"
     
     # Create Redis cache for sessions
     Write-Info "Creating Redis cache for sessions..."

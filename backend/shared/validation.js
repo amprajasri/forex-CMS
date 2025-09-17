@@ -43,15 +43,16 @@ const changePasswordSchema = Joi.object({
 });
 
 const userProfileUpdateSchema = Joi.object({
-  firstName: Joi.string().min(2).max(50).required().messages({
+  firstName: Joi.string().min(2).max(50).optional().messages({
     'string.min': 'First name must be at least 2 characters long',
-    'string.max': 'First name must not exceed 50 characters',
-    'any.required': 'First name is required'
+    'string.max': 'First name must not exceed 50 characters'
   }),
-  lastName: Joi.string().min(2).max(50).required().messages({
+  lastName: Joi.string().min(2).max(50).optional().messages({
     'string.min': 'Last name must be at least 2 characters long',
-    'string.max': 'Last name must not exceed 50 characters',
-    'any.required': 'Last name is required'
+    'string.max': 'Last name must not exceed 50 characters'
+  }),
+  email: Joi.string().email().optional().messages({
+    'string.email': 'Please provide a valid email address'
   }),
   phone: Joi.string().pattern(/^[2-9]\d{9}$/).optional().allow('').messages({
     'string.pattern.base': 'Mobile number must be exactly 10 digits and cannot start with 0 or 1'

@@ -44,4 +44,11 @@ router.post('/change-password',
   AuthController.changePassword
 );
 
+// PUT /api/auth/profile (requires authentication)
+router.put('/profile',
+  auth.authenticateToken,
+  validation.validateRequest(validation.userProfileUpdateSchema),
+  AuthController.updateProfile
+);
+
 module.exports = router;

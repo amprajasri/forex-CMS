@@ -215,22 +215,6 @@ class User {
     const result = await database.query(query, [token]);
     return result.rows[0] || null;
   }
-
-  static async update(userId, fields) {
-    const updates = [];
-    const values = [];
-    let i = 1;
-
-    for (let key in fields) {
-      updates.push(`${key} = $${i}`);
-      values.push(fields[key]);
-      i++;
-    }
-
-    values.push(userId);
-    const query = `UPDATE users SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $${i}`;
-    await database.query(query, values);
-  }
 }
 
 module.exports = User;

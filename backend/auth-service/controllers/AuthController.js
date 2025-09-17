@@ -427,6 +427,75 @@ class AuthController {
       });
     }
   }
+
+  // Update user profile
+  static async updateProfile(req, res) {
+    try {
+      const userId = req.user.id;
+      const { firstName, lastName, email, phone } = req.body;
+
+      // Validate required fields
+      if (!firstName && !lastName && !email && !phone) {
+        return res.status(400).json({
+          success: false,
+          message: 'At least one field is required to update'
+        });
+      }
+
+      // If email is being updated, check if it's already taken
+      if (email) {
+        const existingUser = await User.findByEmail(email);
+        if (existingUser && existingUser.id !== userId) {
+          return res.status(409).json({
+            success: false,
+            message: 'Email is already in use by another account'
+          });
+        }
+      }
+
+      // Prepare update data
+      const updateData = {};
+      if (firstName) updateData.first_name = firstName;
+      if (lastName) updateData.last_name = lastName;
+      if (email) updateData.email = email;
+      if (phone) updateData.phone = phone;
+
+      // Update user profile
+      const updatedUser = await User.update(userId, updateData);
+
+      if (!updatedUser) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found'
+        });
+      }
+
+      // Remove sensitive data before sending response
+      const { password_hash, verification_token, reset_token, ...userProfile } = updatedUser;
+
+      serviceLogger.info('Profile updated successfully', { 
+        userId: userId,
+        updatedFields: Object.keys(updateData)
+      });
+
+      res.json({
+        success: true,
+        message: 'Profile updated successfully',
+        data: userProfile
+      });
+
+    } catch (error) {
+      serviceLogger.error('Update profile error', {
+        userId: req.user?.id,
+        error: error.message,
+        stack: error.stack
+      });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to update profile'
+      });
+    }
+  }
 }
 
 module.exports = AuthController;
