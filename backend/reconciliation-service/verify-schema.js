@@ -3,9 +3,7 @@ const { database } = require('../shared');
 async function verifyTables() {
   try {
     database.initializeDatabase();
-    console.log('Database connected');
-    
-    // Check if tables exist
+        // Check if tables exist
     const tables = await database.query(`
       SELECT table_name, column_name, data_type, is_nullable
       FROM information_schema.columns 
@@ -14,8 +12,7 @@ async function verifyTables() {
       ORDER BY table_name, ordinal_position
     `);
     
-    console.log('\nTables and columns:');
-    tables.rows.forEach(row => {
+        tables.rows.forEach(row => {
       console.log(`${row.table_name}.${row.column_name} (${row.data_type})`);
     });
     
@@ -28,10 +25,8 @@ async function verifyTables() {
       ORDER BY tablename, indexname
     `);
     
-    console.log('\nIndexes:');
-    indexes.rows.forEach(row => {
-      console.log(`${row.tablename}: ${row.indexname}`);
-    });
+        indexes.rows.forEach(row => {
+          });
     
     // Check constraints
     const constraints = await database.query(`
@@ -48,13 +43,11 @@ async function verifyTables() {
       ORDER BY tc.table_name, tc.constraint_type, tc.constraint_name
     `);
     
-    console.log('\nConstraints:');
-    constraints.rows.forEach(row => {
+        constraints.rows.forEach(row => {
       console.log(`${row.table_name}: ${row.constraint_type} - ${row.constraint_name} (${row.column_name})`);
     });
     
-    console.log('\n✅ Schema verification completed successfully');
-    process.exit(0);
+        process.exit(0);
   } catch (error) {
     console.error('❌ Error:', error.message);
     process.exit(1);

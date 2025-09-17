@@ -115,23 +115,18 @@ const reportSchema = Joi.object({
 // Generic validation middleware
 const validateRequest = (schema, property = 'body') => {
   return (req, res, next) => {
-    console.log('Validating request data:', req[property]);
-    
-    const { error, value } = schema.validate(req[property], { 
+        const { error, value } = schema.validate(req[property], { 
       abortEarly: false,
       stripUnknown: true 
     });
 
     if (error) {
-      console.log('Validation failed:', error.details);
-      const errors = error.details.map(detail => ({
+            const errors = error.details.map(detail => ({
         field: detail.path.join('.'),
         message: detail.message
       }));
 
-      console.log('Formatted validation errors:', errors);
-
-      return res.status(400).json({
+            return res.status(400).json({
         success: false,
         message: 'Validation error',
         errors

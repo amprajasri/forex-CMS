@@ -16,31 +16,17 @@ class ReportController {
       
       // Try all possible user ID properties
       const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
-      console.log('🔍 Extracted userId:', userId);
-      
-      if (!userId) {
-        console.log('❌ No user ID found in req.user');
-        return res.status(400).json({
+            if (!userId) {
+                return res.status(400).json({
           success: false,
           message: 'User ID not found in request'
         });
       }
       
-      // FOR DEBUGGING: Let's also try with our hardcoded account ID
-      console.log('🔧 DEBUGGING: Also trying with hardcoded account ID for testing...');
-      
-      const hardcodedUserId = '163fae0b-ab86-4926-96fb-6721cd7950c9';
-      
       const { period = '30 days' } = req.query;
 
-      // Try with actual user ID first
-      let dashboardData = await reportService.generateDashboardData(userId, period);
-      
-      // If no data found, try with hardcoded ID for debugging
-      if (!dashboardData || (dashboardData.transactionTrends && dashboardData.transactionTrends.length === 0)) {
-        console.log('🔧 No data with actual user ID, trying hardcoded ID...');
-        dashboardData = await reportService.generateDashboardData(hardcodedUserId, period);
-      }
+      // Get dashboard data for the authenticated user only
+      const dashboardData = await reportService.generateDashboardData(userId, period);
 
       // Disable caching to prevent 304 responses
       res.set({
@@ -54,7 +40,6 @@ class ReportController {
         data: dashboardData,
         debug: {
           authenticatedUserId: userId,
-          hardcodedUserId: hardcodedUserId,
           reqUserObject: req.user
         }
       });
@@ -71,8 +56,7 @@ class ReportController {
 
   static async getTransactionTrends(req, res) {
     try {
-      console.log('🔍 getTransactionTrends req.user:', req.user);
-      const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
+            const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
       const { period = '30 days' } = req.query;
 
       const trends = await ReportModel.getTransactionTrends(userId, period);
@@ -101,8 +85,7 @@ class ReportController {
 
   static async getCurrencyDistribution(req, res) {
     try {
-      console.log('🔍 getCurrencyDistribution req.user:', req.user);
-      const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
+            const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
 
       const distribution = await ReportModel.getCurrencyDistribution(userId);
 
@@ -128,75 +111,9 @@ class ReportController {
     }
   }
 
-  // DEBUG ENDPOINT - Remove this in production
-  static async debugTransactions(req, res) {
-    try {
-      console.log('🔧 DEBUG: Testing transactions without authentication');
-      
-      const hardcodedUserId = '163fae0b-ab86-4926-96fb-6721cd7950c9';
-      
-      // Test direct database queries
-      const { database } = require('../../shared');
-      
-      // Check what users exist
-      const usersResult = await database.query('SELECT id, email FROM users LIMIT 5');
-      console.log('👥 Users in database:', usersResult.rows);
-      
-      // Check what cards exist
-      const cardsResult = await database.query('SELECT id, user_id, card_number FROM cards LIMIT 5');
-      console.log('💳 Cards in database:', cardsResult.rows);
-      
-      // Check transactions for our hardcoded account
-      const transactionsResult = await database.query(`
-        SELECT 
-          COUNT(*) as total_count,
-          MIN(created_at) as earliest,
-          MAX(created_at) as latest
-        FROM transactions 
-        WHERE account_id = $1
-      `, [hardcodedUserId]);
-      console.log('💰 Transactions for hardcoded account:', transactionsResult.rows);
-      
-      // Try to get actual trends data
-      const trendsResult = await database.query(`
-        SELECT 
-          DATE_TRUNC('day', t.created_at)::date as date,
-          COUNT(*) as total_transactions,
-          SUM(CASE WHEN t.type = 'DEPOSIT' THEN t.amount ELSE 0 END) as deposits,
-          SUM(CASE WHEN t.type = 'WITHDRAWAL' THEN t.amount ELSE 0 END) as withdrawals
-        FROM transactions t
-        WHERE t.account_id = $1
-          AND t.created_at >= CURRENT_DATE - INTERVAL '30 days'
-          AND t.status = 'COMPLETED'
-        GROUP BY DATE_TRUNC('day', t.created_at)
-        ORDER BY DATE_TRUNC('day', t.created_at) ASC
-        LIMIT 10
-      `, [hardcodedUserId]);
-      console.log('📊 Trends data:', trendsResult.rows);
-      
-      res.json({
-        success: true,
-        debug: {
-          users: usersResult.rows,
-          cards: cardsResult.rows,
-          transactionSummary: transactionsResult.rows,
-          trendsData: trendsResult.rows
-        }
-      });
-      
-    } catch (error) {
-      console.error('Debug error:', error);
-      res.status(500).json({
-        success: false,
-        error: error.message
-      });
-    }
-  }
-
   static async getSpendingAnalysis(req, res) {
     try {
-      console.log('🔍 getSpendingAnalysis req.user:', req.user);
-      const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
+            const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
       const { period = '30 days' } = req.query;
 
       const spendingData = await ReportModel.getSpendingByCategory(userId, period);
@@ -787,38 +704,6 @@ class ReportController {
       res.status(500).json({
         success: false,
         message: 'Failed to get report types'
-      });
-    }
-  }
-
-  // TEST ENDPOINT - Remove after testing
-  static async testDashboard(req, res) {
-    try {
-      console.log('🧪 Testing dashboard with hardcoded user ID...');
-      const hardcodedUserId = '1a955230-88ae-4c46-953c-c742b8579f63'; // User that has card with ID ending in cd7950c9
-      const period = '30 days';
-
-      // Test the dashboard data generation
-      const dashboardData = await reportService.generateDashboardData(hardcodedUserId, period);
-      
-      console.log('🧪 Dashboard data generated:', JSON.stringify(dashboardData, null, 2));
-
-      res.json({
-        success: true,
-        data: dashboardData,
-        debug: {
-          userId: hardcodedUserId,
-          period: period,
-          message: 'This is a test endpoint - remove after testing'
-        }
-      });
-
-    } catch (error) {
-      console.error('🧪 Test dashboard error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Test dashboard failed',
-        error: error.message
       });
     }
   }

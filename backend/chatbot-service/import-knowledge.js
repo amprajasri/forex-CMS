@@ -13,26 +13,16 @@ const pool = new Pool({
 
 async function importKnowledge() {
   try {
-    console.log('🚀 Starting knowledge base import...');
-    
-    // Read the SQL file
+        // Read the SQL file
     const sqlContent = fs.readFileSync(path.join(__dirname, 'enhanced_knowledge.sql'), 'utf8');
     
     // Execute the SQL
     const client = await pool.connect();
-    console.log('📊 Connected to database successfully');
-    
-    await client.query(sqlContent);
-    console.log('✅ Knowledge base entries added successfully!');
-    
-    // Check the count of knowledge base entries
+        await client.query(sqlContent);
+        // Check the count of knowledge base entries
     const result = await client.query('SELECT COUNT(*) FROM knowledge_base');
-    console.log(`📈 Total knowledge base entries: ${result.rows[0].count}`);
-    
-    client.release();
-    console.log('🎉 Import completed successfully!');
-    
-  } catch (error) {
+        client.release();
+      } catch (error) {
     console.error('❌ Error importing knowledge:', error.message);
     process.exit(1);
   } finally {

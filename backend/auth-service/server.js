@@ -9,6 +9,9 @@ const {
   middleware
 } = require('../shared');
 
+// Import security configuration
+const SecurityConfig = require('../shared/SecurityConfig');
+
 // Import routes
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/user');
@@ -19,6 +22,17 @@ const SERVICE_NAME = 'auth-service';
 
 // Initialize logger
 const serviceLogger = logger.createLogger(SERVICE_NAME);
+
+// Initialize security
+const securityConfig = new SecurityConfig({
+  serviceName: SERVICE_NAME,
+  corsOrigin: process.env.CORS_ORIGIN,
+  rateLimitWindow: process.env.RATE_LIMIT_WINDOW,
+  rateLimitMax: process.env.RATE_LIMIT_MAX || 50  // Stricter for auth service
+});
+
+// Apply security middleware
+securityConfig.applySecurityMiddleware(app);
 
 // Initialize database
 database.initializeDatabase();

@@ -3,9 +3,7 @@ const { database } = require('../../shared');
 class ReportModel {
   // Dashboard Analytics Queries
   static async getTransactionTrends(userId, period = '30 days') {
-    console.log('Getting transaction trends for user:', userId);
-    
-    const query = `
+        const query = `
       SELECT 
         DATE_TRUNC('day', t.created_at)::date as date,
         COUNT(*) as total_transactions,
@@ -23,14 +21,11 @@ class ReportModel {
     `;
     
     const result = await database.query(query, [userId]);
-    console.log('Transaction trends result:', result.rows.length, 'rows');
-    return result.rows;
+        return result.rows;
   }
 
   static async getCurrencyDistribution(userId) {
-    console.log('Getting currency distribution for user:', userId);
-    
-    const query = `
+        const query = `
       SELECT 
         cur.code as currency,
         cur.name as currency_name,
@@ -46,14 +41,11 @@ class ReportModel {
     `;
     
     const result = await database.query(query, [userId]);
-    console.log('Currency distribution result:', result.rows.length, 'rows');
-    return result.rows;
+        return result.rows;
   }
 
   static async getSpendingByCategory(userId, period = '30 days') {
-    console.log('Getting spending by category for user:', userId);
-    
-    const query = `
+        const query = `
       SELECT 
         COALESCE(t.merchant_name, 'Other') as category,
         COUNT(*) as transaction_count,
@@ -72,8 +64,7 @@ class ReportModel {
     `;
     
     const result = await database.query(query, [userId]);
-    console.log('Spending by category result:', result.rows.length, 'rows');
-    return result.rows;
+        return result.rows;
   }
 
   static async getMonthlyComparison(userId) {
@@ -99,9 +90,7 @@ class ReportModel {
   }
 
   static async getUserSummary(userId) {
-    console.log('Getting user summary for user:', userId);
-    
-    // First, let's check if the user has any cards and transactions
+        // First, let's check if the user has any cards and transactions
     try {
       const testQuery = `
         SELECT 
@@ -111,11 +100,8 @@ class ReportModel {
       `;
       
       const testResult = await database.query(testQuery, [userId]);
-      console.log('Data check result:', testResult.rows[0]);
-      
-      if (parseInt(testResult.rows[0].user_cards) === 0) {
-        console.log('❌ User has no cards associated with their account');
-        return {
+            if (parseInt(testResult.rows[0].user_cards) === 0) {
+                return {
           total_transactions: 0,
           total_deposits: 0,
           total_withdrawals: 0,
@@ -128,8 +114,7 @@ class ReportModel {
         };
       }
     } catch (error) {
-      console.log('Test query failed:', error.message);
-    }
+          }
 
     const query = `
       SELECT 
@@ -148,8 +133,7 @@ class ReportModel {
     `;
     
     const result = await database.query(query, [userId]);
-    console.log('User summary result:', result.rows[0]);
-    return result.rows[0] || {
+        return result.rows[0] || {
       total_transactions: 0,
       total_deposits: 0,
       total_withdrawals: 0,

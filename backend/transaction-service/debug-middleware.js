@@ -2,9 +2,7 @@ const axios = require('axios');
 
 // Test if middleware is being called with detailed debugging
 async function debugMiddleware() {
-  console.log('🔍 Testing if verification middleware is being called...\n');
-
-  // Test with various endpoints that should trigger the middleware
+    // Test with various endpoints that should trigger the middleware
   const testCases = [
     {
       name: 'POST /api/transactions',
@@ -30,9 +28,7 @@ async function debugMiddleware() {
   ];
 
   for (const testCase of testCases) {
-    console.log(`Testing: ${testCase.name}`);
-    
-    try {
+        try {
       const response = await axios({
         method: testCase.method,
         url: testCase.url,
@@ -45,22 +41,16 @@ async function debugMiddleware() {
         validateStatus: () => true // Accept any status code
       });
 
-      console.log(`  Status: ${response.status}`);
-      console.log(`  Message: ${response.data?.message || 'No message'}`);
-      
-      if (response.status === 202) {
-        console.log('  ✅ VERIFICATION TRIGGERED! Transaction requires verification');
-      } else if (response.status === 401) {
+                  if (response.status === 202) {
+              } else if (response.status === 401) {
         console.log('  ✅ Auth required (middleware reached)');
       } else if (response.status === 400) {
         console.log('  ✅ Validation error (middleware reached)');
       } else {
-        console.log('  ⚠️  Unexpected response');
-      }
+              }
 
     } catch (error) {
-      console.log(`  Error: ${error.message}`);
-    }
+          }
     
     console.log(''); // Empty line
   }
