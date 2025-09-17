@@ -25,28 +25,19 @@ const setupChatbotSchema = async () => {
       });
     }
 
-    console.log('Connecting to database...');
-    
-    // Test connection
+        // Test connection
     await pool.query('SELECT NOW()');
-    console.log('Database connected successfully!');
-
-    // Read and execute schema
+        // Read and execute schema
     const schemaPath = path.join(__dirname, 'schema.sql');
     const schema = fs.readFileSync(schemaPath, 'utf8');
     
-    console.log('Executing chatbot schema...');
-    await pool.query(schema);
+        await pool.query(schema);
     
-    console.log('✅ Chatbot database schema created successfully!');
-    console.log('🤖 Knowledge base populated with sample data');
-    
-  } catch (error) {
+          } catch (error) {
     console.error('❌ Error setting up chatbot schema:', error.message);
     
     if (error.message.includes('already exists')) {
-      console.log('ℹ️  Chatbot tables already exist. This is normal if you\'ve run this before.');
-    }
+          }
     
     process.exit(1);
   } finally {

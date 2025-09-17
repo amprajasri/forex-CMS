@@ -9,13 +9,9 @@ async function fixCardExpiryConstraint() {
   });
 
   try {
-    console.log('🔧 Fixing card expiry date constraint...');
-    
-    // Drop the existing constraint
+        // Drop the existing constraint
     await pool.query('ALTER TABLE cards DROP CONSTRAINT IF EXISTS chk_expiry_future');
-    console.log('✅ Dropped old constraint');
-    
-    // Add the updated constraint (allow current date or future dates)
+        // Add the updated constraint (allow current date or future dates)
     await pool.query('ALTER TABLE cards ADD CONSTRAINT chk_expiry_future CHECK (expiry_date >= CURRENT_DATE)');
     console.log('✅ Added new constraint (allows current date or future)');
     
@@ -31,16 +27,9 @@ async function fixCardExpiryConstraint() {
     `);
     
     if (result.rows.length > 0) {
-      console.log('✅ Constraint updated successfully:');
-      console.log(`   Name: ${result.rows[0].constraint_name}`);
-      console.log(`   Type: ${result.rows[0].constraint_type}`);
-      console.log(`   Rule: ${result.rows[0].check_clause}`);
-    }
+                            }
     
-    console.log('\n🎉 Database constraint fixed!');
-    console.log('📅 Cards can now have expiry dates on today or future dates.');
-    
-  } catch (error) {
+          } catch (error) {
     console.error('❌ Error fixing constraint:', error.message);
   } finally {
     await pool.end();

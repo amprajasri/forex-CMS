@@ -260,12 +260,7 @@ class AuthController {
       }
 
       // Debug log before password comparison
-      console.log('Change password debug:', {
-        userId: user.id,
-        hasPasswordHash: 'passwordHash' in user,
-        hasPassword_hash: 'password_hash' in user,
-        userFields: Object.keys(user)
-      });
+            });
 
       // Verify current password
       const passwordToCheck = user.passwordHash || user.password_hash;

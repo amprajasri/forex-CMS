@@ -3,54 +3,45 @@ const { database } = require('../../shared');
 class ReportModel {
   // Dashboard Analytics Queries
   static async getTransactionTrends(userId, period = '30 days') {
-    console.log('🔍 Getting transaction trends for user:', userId);
-    console.log('🔍 Period:', period);
-    
-    // First, let's check what data exists in the database
+            // First, let's check what data exists for this user
     const debugQuery = `
       SELECT 
-        'Users' as table_name,
-        COUNT(*) as count
-      FROM users
-      UNION ALL
-      SELECT 
-        'Cards' as table_name,
+        'User Cards' as table_name,
         COUNT(*) as count
       FROM cards
+      WHERE user_id = $1
       UNION ALL
       SELECT 
-        'Transactions' as table_name,
+        'User Transactions (direct)' as table_name,
         COUNT(*) as count
-      FROM transactions
+      FROM transactions t
+      WHERE t.account_id = $1
       UNION ALL
       SELECT 
-        'Our specific account transactions' as table_name,
+        'User Transactions (via cards)' as table_name,
         COUNT(*) as count
-      FROM transactions 
-      WHERE account_id = '163fae0b-ab86-4926-96fb-6721cd7950c9'
+      FROM transactions t
+      JOIN cards c ON t.account_id = c.id
+      WHERE c.user_id = $1
     `;
     
-    const debugResult = await database.query(debugQuery);
-    console.log('📊 Database debug info:', debugResult.rows);
-    
-    // Check if our specific account has data
+    const debugResult = await database.query(debugQuery, [userId]);
+        // Check user's cards and their transactions
     const accountCheckQuery = `
       SELECT 
-        t.account_id,
+        c.id as card_id,
         c.user_id,
-        COUNT(*) as transaction_count,
+        COUNT(t.*) as transaction_count,
         MIN(t.created_at) as earliest_transaction,
         MAX(t.created_at) as latest_transaction
-      FROM transactions t
-      LEFT JOIN cards c ON t.account_id = c.id
-      WHERE t.account_id = '163fae0b-ab86-4926-96fb-6721cd7950c9'
-      GROUP BY t.account_id, c.user_id
+      FROM cards c
+      LEFT JOIN transactions t ON t.account_id = c.id
+      WHERE c.user_id = $1
+      GROUP BY c.id, c.user_id
     `;
     
-    const accountCheck = await database.query(accountCheckQuery);
-    console.log('🔍 Account check result:', accountCheck.rows);
-    
-    // Try direct account_id match first (maybe account_id = user_id directly)
+    const accountCheck = await database.query(accountCheckQuery, [userId]);
+        // Try direct account_id match first (maybe account_id = user_id directly)
     const directQuery = `
       SELECT 
         DATE_TRUNC('day', t.created_at)::date as date,
@@ -68,11 +59,8 @@ class ReportModel {
     `;
     
     let result = await database.query(directQuery, [userId]);
-    console.log('🔍 Direct account_id match result:', result.rows.length, 'rows');
-    
-    if (result.rows.length > 0) {
-      console.log('✅ Found data with direct account_id match');
-      return result.rows;
+        if (result.rows.length > 0) {
+            return result.rows;
     }
     
     // If no direct match, try through cards
@@ -94,11 +82,8 @@ class ReportModel {
     `;
     
     result = await database.query(cardQuery, [userId]);
-    console.log('🔍 Card-based query result:', result.rows.length, 'rows');
-    
-    if (result.rows.length > 0) {
-      console.log('✅ Found data with card-based query');
-      return result.rows;
+        if (result.rows.length > 0) {
+            return result.rows;
     }
     
     // Last resort: try to find ANY transactions for debugging
@@ -119,32 +104,27 @@ class ReportModel {
     `;
     
     const anyResult = await database.query(anyTransactionsQuery);
-    console.log('🔍 ANY transactions in period:', anyResult.rows.length, 'rows');
-    if (anyResult.rows.length > 0) {
-      console.log('📊 Sample transactions found:', anyResult.rows);
-    }
+        if (anyResult.rows.length > 0) {
+          }
     
-    console.log('❌ No transaction trends found for user:', userId);
-    return [];
+        return [];
   }
 
   static async getCurrencyDistribution(userId) {
-    console.log('🔍 Getting currency distribution for user:', userId);
-    
-    // First check if we have card_balances data
+        // First check if we have card_balances data for this user
     const balanceCheckQuery = `
       SELECT 
         COUNT(*) as total_balances,
-        COUNT(DISTINCT card_id) as unique_cards,
-        COUNT(DISTINCT currency_id) as unique_currencies
-      FROM card_balances
+        COUNT(DISTINCT cb.card_id) as unique_cards,
+        COUNT(DISTINCT cb.currency_id) as unique_currencies
+      FROM card_balances cb
+      JOIN cards c ON cb.card_id = c.id
+      WHERE c.user_id = $1
     `;
     
-    const balanceCheck = await database.query(balanceCheckQuery);
-    console.log('📊 Balance check:', balanceCheck.rows[0]);
-    
-    // Try direct account_id match with card_balances
-    const directQuery = `
+    const balanceCheck = await database.query(balanceCheckQuery, [userId]);
+        // Get currency distribution from user's card balances
+    const balanceQuery = `
       SELECT 
         cur.code as currency,
         cur.name as currency_name,
@@ -154,69 +134,45 @@ class ReportModel {
       FROM card_balances cb
       JOIN currencies cur ON cb.currency_id = cur.id
       JOIN cards c ON cb.card_id = c.id
-      WHERE cb.card_id IN (SELECT id FROM cards WHERE user_id = $1) 
+      WHERE c.user_id = $1 
         AND cb.available_balance > 0
       GROUP BY cur.id, cur.code, cur.name, cur.symbol
       ORDER BY total_balance DESC
     `;
     
-    let result = await database.query(directQuery, [userId]);
-    console.log('🔍 Direct currency distribution result:', result.rows.length, 'rows');
-    
-    if (result.rows.length > 0) {
-      console.log('✅ Found currency data:', result.rows);
-      return result.rows;
+    let result = await database.query(balanceQuery, [userId]);
+        if (result.rows.length > 0) {
+            return result.rows;
     }
     
-    // Try with our specific card ID
-    const specificCardQuery = `
-      SELECT 
-        cur.code as currency,
-        cur.name as currency_name,
-        cur.symbol,
-        SUM(cb.available_balance) as total_balance,
-        COUNT(DISTINCT cb.card_id) as card_count
-      FROM card_balances cb
-      JOIN currencies cur ON cb.currency_id = cur.id
-      WHERE cb.card_id = '163fae0b-ab86-4926-96fb-6721cd7950c9'
-        AND cb.available_balance > 0
-      GROUP BY cur.id, cur.code, cur.name, cur.symbol
-      ORDER BY total_balance DESC
-    `;
-    
-    result = await database.query(specificCardQuery);
-    console.log('🔍 Specific card currency result:', result.rows.length, 'rows');
-    
-    if (result.rows.length > 0) {
-      console.log('✅ Found currency data for specific card:', result.rows);
-      return result.rows;
-    }
-    
-    // Alternative: try to get currency info from transactions directly
+    // Fallback: Get currency info from user's transactions
     const transactionCurrencyQuery = `
       SELECT 
         cur.code as currency,
         cur.name as currency_name,
         cur.symbol,
-        SUM(t.amount) as total_balance,
+        SUM(CASE WHEN t.type IN ('DEPOSIT', 'LOAD') THEN t.amount ELSE -t.amount END) as total_balance,
         COUNT(DISTINCT t.id) as transaction_count
       FROM transactions t
       JOIN currencies cur ON t.currency_id = cur.id
-      WHERE t.account_id = $1
+      JOIN cards c ON t.account_id = c.id
+      WHERE c.user_id = $1
         AND t.status = 'COMPLETED'
       GROUP BY cur.id, cur.code, cur.name, cur.symbol
+      HAVING SUM(CASE WHEN t.type IN ('DEPOSIT', 'LOAD') THEN t.amount ELSE -t.amount END) > 0
       ORDER BY total_balance DESC
     `;
     
     result = await database.query(transactionCurrencyQuery, [userId]);
-    console.log('Transaction-based currency result:', result.rows.length, 'rows');
-    return result.rows;
+        if (result.rows.length > 0) {
+            return result.rows;
+    }
+    
+        return [];
   }
 
   static async getSpendingByCategory(userId, period = '30 days') {
-    console.log('Getting spending by category for user:', userId);
-    
-    // Try direct account_id match first
+        // Try direct account_id match first
     const directQuery = `
       SELECT 
         COALESCE(t.merchant_name, 'Other') as category,
@@ -235,9 +191,7 @@ class ReportModel {
     `;
     
     let result = await database.query(directQuery, [userId]);
-    console.log('Direct spending result:', result.rows.length, 'rows');
-    
-    if (result.rows.length > 0) {
+        if (result.rows.length > 0) {
       return result.rows;
     }
     
@@ -261,8 +215,7 @@ class ReportModel {
     `;
     
     result = await database.query(cardQuery, [userId]);
-    console.log('Card-based spending result:', result.rows.length, 'rows');
-    return result.rows;
+        return result.rows;
   }
 
   static async getMonthlyComparison(userId) {
@@ -289,9 +242,7 @@ class ReportModel {
 
   // Date-range specific queries for monthly reports
   static async getTransactionTrendsForDateRange(userId, startDate, endDate) {
-    console.log('Getting transaction trends for date range:', startDate, 'to', endDate, 'for user:', userId);
-    
-    const query = `
+        const query = `
       SELECT 
         DATE(t.created_at) as date,
         COUNT(*) as total_transactions,
@@ -310,14 +261,11 @@ class ReportModel {
     `;
     
     const result = await database.query(query, [userId, startDate, endDate]);
-    console.log('Date range trends result:', result.rows.length, 'rows');
-    return result.rows;
+        return result.rows;
   }
 
   static async getSpendingByCategoryForDateRange(userId, startDate, endDate) {
-    console.log('Getting spending by category for date range:', startDate, 'to', endDate, 'for user:', userId);
-    
-    const query = `
+        const query = `
       SELECT 
         COALESCE(t.merchant_name, 'Other') as category,
         COUNT(*) as transaction_count,
@@ -336,14 +284,11 @@ class ReportModel {
     `;
     
     const result = await database.query(query, [userId, startDate, endDate]);
-    console.log('Date range spending result:', result.rows.length, 'rows');
-    return result.rows;
+        return result.rows;
   }
 
   static async getUserSummary(userId) {
-    console.log('Getting user summary for user:', userId);
-    
-    // Comprehensive database check
+        // Comprehensive database check
     try {
       const testQuery = `
         SELECT 
@@ -356,59 +301,39 @@ class ReportModel {
       `;
       
       const testResult = await database.query(testQuery, [userId]);
-      console.log('📊 Database overview:', testResult.rows[0]);
-      
-      // Check if user exists
+            // Check if user exists
       const userCheck = await database.query('SELECT id, email FROM users WHERE id = $1', [userId]);
-      console.log('👤 User check:', userCheck.rows[0] || 'User not found');
-      
-      // Show all users to see what user IDs exist
+            // Show all users to see what user IDs exist
       const allUsers = await database.query('SELECT id, email FROM users LIMIT 10');
-      console.log('👥 All users in system:', allUsers.rows);
-      
-      // Check what transactions exist and their relationships
+            // Check what transactions exist and their relationships
       const transactionSample = await database.query(`
         SELECT t.id, t.account_id, t.type, t.amount, t.created_at, t.status
         FROM transactions t 
         LIMIT 5
       `);
-      console.log('💰 Sample transactions:', transactionSample.rows);
-      
-      // Check if account_id in transactions matches user IDs directly
+            // Check if account_id in transactions matches user IDs directly
       const directUserMatch = await database.query(`
         SELECT t.account_id, COUNT(*) as transaction_count
         FROM transactions t 
         WHERE t.account_id = $1
         GROUP BY t.account_id
       `, [userId]);
-      console.log('🎯 Direct user-transaction match:', directUserMatch.rows);
-      
-      // Check what transactions exist and which user_ids they're associated with via cards
+            // Check what transactions exist and which user_ids they're associated with via cards
       const transactionUsers = await database.query(`
         SELECT DISTINCT c.user_id, c.id as card_id, COUNT(t.id) as transaction_count 
         FROM transactions t 
         JOIN cards c ON t.account_id = c.id 
         GROUP BY c.user_id, c.id
       `);
-      console.log('🔄 Users with transactions via cards:', transactionUsers.rows);
-      
-      // Check all cards in system
+            // Check all cards in system
       const allCards = await database.query('SELECT id, user_id, card_number, card_type FROM cards LIMIT 5');
-      console.log('💳 Sample cards in system:', allCards.rows);
-      
-      // Check user's specific cards
+            // Check user's specific cards
       const userCards = await database.query('SELECT id, card_number, card_type FROM cards WHERE user_id = $1', [userId]);
-      console.log('💳 User cards:', userCards.rows);
-      
-      if (parseInt(testResult.rows[0].user_cards) === 0) {
-        console.log('❌ User has no cards associated with their account');
-        
-        // Check if there are any cards at all
+            if (parseInt(testResult.rows[0].user_cards) === 0) {
+                // Check if there are any cards at all
         if (parseInt(testResult.rows[0].total_cards) === 0) {
-          console.log('❌ No cards exist in the entire system');
-        } else {
-          console.log('⚠️  Cards exist in system but not for this user');
-        }
+                  } else {
+                  }
         
         return {
           total_transactions: 0,
@@ -423,8 +348,7 @@ class ReportModel {
         };
       }
     } catch (error) {
-      console.log('Test query failed:', error.message);
-    }
+          }
 
     const query = `
       SELECT 
@@ -443,8 +367,7 @@ class ReportModel {
     `;
     
     const result = await database.query(query, [userId]);
-    console.log('User summary result:', result.rows[0]);
-    return result.rows[0] || {
+        return result.rows[0] || {
       total_transactions: 0,
       total_deposits: 0,
       total_withdrawals: 0,
@@ -843,9 +766,7 @@ class ReportModel {
   }
 
   static async getUserProfileData(userId, period = '30 days') {
-    console.log('Getting user profile data for user:', userId);
-    
-    try {
+        try {
       // Get user basic info
       const userQuery = `
         SELECT 

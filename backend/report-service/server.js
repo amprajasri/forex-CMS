@@ -9,6 +9,9 @@ const {
   middleware 
 } = require('../shared');
 
+// Import security configuration
+const SecurityConfig = require('../shared/SecurityConfig');
+
 // Import routes
 const reportRoutes = require('./routes/reports');
 
@@ -16,11 +19,22 @@ const reportRoutes = require('./routes/reports');
 const EmailSchedulerService = require('./services/EmailSchedulerService');
 
 const app = express();
-const PORT = process.env.PORT || 3004;
+const PORT = process.env.PORT || 3007;
 const SERVICE_NAME = 'report-service';
 
 // Initialize logger
 const serviceLogger = logger.createLogger(SERVICE_NAME);
+
+// Initialize security
+const securityConfig = new SecurityConfig({
+  serviceName: SERVICE_NAME,
+  corsOrigin: process.env.CORS_ORIGIN,
+  rateLimitWindow: process.env.RATE_LIMIT_WINDOW,
+  rateLimitMax: process.env.RATE_LIMIT_MAX
+});
+
+// Apply security middleware
+securityConfig.applySecurityMiddleware(app);
 
 // Initialize database
 database.initializeDatabase();

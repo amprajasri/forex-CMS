@@ -16,11 +16,8 @@ class ReportController {
       
       // Try all possible user ID properties
       const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
-      console.log('🔍 Extracted userId:', userId);
-      
-      if (!userId) {
-        console.log('❌ No user ID found in req.user');
-        return res.status(400).json({
+            if (!userId) {
+                return res.status(400).json({
           success: false,
           message: 'User ID not found in request'
         });
@@ -47,8 +44,7 @@ class ReportController {
 
   static async getTransactionTrends(req, res) {
     try {
-      console.log('🔍 getTransactionTrends req.user:', req.user);
-      const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
+            const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
       const { period = '30 days' } = req.query;
 
       const trends = await ReportModel.getTransactionTrends(userId, period);
@@ -70,8 +66,7 @@ class ReportController {
 
   static async getCurrencyDistribution(req, res) {
     try {
-      console.log('🔍 getCurrencyDistribution req.user:', req.user);
-      const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
+            const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
 
       const distribution = await ReportModel.getCurrencyDistribution(userId);
 
@@ -92,8 +87,7 @@ class ReportController {
 
   static async getSpendingAnalysis(req, res) {
     try {
-      console.log('🔍 getSpendingAnalysis req.user:', req.user);
-      const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
+            const userId = req.user?.userId || req.user?.id || req.user?.accountId || req.user?.user_id || req.user?.sub;
       const { period = '30 days' } = req.query;
 
       const spendingData = await ReportModel.getSpendingByCategory(userId, period);

@@ -97,4 +97,4 @@ temp/
 
 # Config files with sensitive data
 config/database.yml
-config/secrets.yml
+config/secrets.yml# Production Environment Files\n.env.secrets\n*.env.local\nlogs/\ndist/\nbuild/\n# SSL certificates\n*.pem\n*.key\n*.crt\n
