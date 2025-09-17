@@ -28,7 +28,11 @@
     "joi": "^17.9.2",
     "node-cron": "^3.0.2",
     "nodemailer": "^6.9.7",
+<<<<<<< Updated upstream
     "pg": "^8.11.3",
+=======
+    "pg": "^8.16.3",
+>>>>>>> Stashed changes
     "socket.io": "^4.7.4",
     "twilio": "^4.19.0",
     "winston": "^3.10.0"
